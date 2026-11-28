@@ -42,7 +42,11 @@ export const modelState = new class ModelState{
     }
 
     removeEdge(fromNodeId, toNodeId){
-        this.edges = this.edges.filter(e => e.fromNodeId !== fromNodeId && e.toNodeId !== toNodeId)
+        // todo: [Read] The earlier code deleted all the edges from {fromNodeId} and to {toNodeId}.
+        //       The code read delete each node which starts from the node and also delete each edge
+        //       to this node. The updated version is more explicit. This defines keep everything that
+        //       not exactly this edge. Also check De Morgan's version.D
+        this.edges = this.edges.filter(e => !(e.fromNodeId === fromNodeId && e.toNodeId === toNodeId));
     }
 
     getGraph(){

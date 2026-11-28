@@ -7,6 +7,7 @@ export const connectionManager = new class ConnectionManager {
         this.isConnecting = false;
         this.activeSourceSocket = null;
         this.tempPathEl = null;
+        this.selectedConnection = null;
 
         this.svgLayer = document.getElementById("svgConnectionsLayer");
         this.viewport = document.getElementById("graphViewport");
@@ -28,6 +29,16 @@ export const connectionManager = new class ConnectionManager {
                 this.cancelConnection();
             }
         });
+
+        document.addEventListener("mousedown", (e) => {
+            if (e.target.closest(".connection") === null) this.clearSelection()
+        })
+
+        document.addEventListener("keydown", (e) => {
+            if (this.selectedConnection === null || (e.key !== "Delete" && e.key !== "Backspace") || e.target.tagName === "INPUT")
+                return;
+            e.preventDefault(); this.removeConnection(this.selectedConnection);
+        })
     }
 
     attachSocketListeners(nodeElement) {
@@ -74,17 +85,34 @@ export const connectionManager = new class ConnectionManager {
         );
 
         if (!exists) {
-            const pathEl = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            const SVG_NS = "http://www.w3.org/2000/svg";
+
+            const groupEl = document.createElementNS(SVG_NS, "g");
+            groupEl.setAttribute("class", "connection");
+
+            const pathEl = document.createElementNS(SVG_NS, "path");
             pathEl.setAttribute("class", "connection-path");
-            this.svgLayer.appendChild(pathEl);
+
+            const hitEl = document.createElementNS(SVG_NS, "path");
+            hitEl.setAttribute("class", "connection-hit");
+            hitEl.addEventListener("click", (e) => {e.stopPropagation();
+                this.selectConnection(connection)
+            });
+
+            groupEl.appendChild(pathEl);
+            groupEl.appendChild(hitEl);
 
             const connection = {
                 fromNode: sourceNode,
                 toNode: targetNode,
                 fromSocket: this.activeSourceSocket,
                 toSocket: targetSocket,
-                pathEl: pathEl
+                groupEl: groupEl,
+                pathEl: pathEl,
+                hitEl: hitEl,
             };
+
+            this.svgLayer.appendChild(groupEl);
 
             this.connections.push(connection);
             this.updateConnectionPath(connection);
@@ -114,7 +142,30 @@ export const connectionManager = new class ConnectionManager {
     updateConnectionPath(conn) {
         const start = this.getSocketCenter(conn.fromSocket);
         const end = this.getSocketCenter(conn.toSocket);
-        conn.pathEl.setAttribute("d", this.getBezierPath(start.x, start.y, end.x, end.y));
+        const d = this.getBezierPath(start.x, start.y, end.x, end.y);
+        conn.pathEl.setAttribute("d", d);
+        conn.hitEl.setAttribute("d", d);
+    }
+
+    clearSelection(){
+        if (this.selectedConnection !== null) {
+            this.selectedConnection.groupEl.classList.remove("selected");
+            this.selectedConnection = null;
+        }
+    }
+
+    selectConnection(connection) {
+        this.clearSelection();
+        this.selectedConnection = connection;
+        this.selectedConnection.groupEl.classList.add("selected");
+    }
+
+    removeConnection(connection) {
+        this.connections = this.connections.filter(c => c !== connection);
+        modelState.removeEdge(connection.fromNode.id, connection.toNode.id);
+        if (this.selectedConnection === connection) this.clearSelection();
+        connection.groupEl.remove();
+        window.dispatchEvent(new CustomEvent("modelGraphUpdated"))
     }
 
     getBezierPath(x1, y1, x2, y2) {
@@ -142,7 +193,8 @@ export const connectionManager = new class ConnectionManager {
     removeNodeConnections(nodeElement) {
         this.connections = this.connections.filter(conn => {
             if (conn.fromNode === nodeElement || conn.toNode === nodeElement) {
-                conn.pathEl.remove();
+                if (this.selectedConnection === conn) this.clearSelection();
+                conn.groupEl.remove();
                 return false;
             }
             return true;
@@ -150,7 +202,8 @@ export const connectionManager = new class ConnectionManager {
     }
 
     clearAll() {
-        this.connections.forEach(conn => conn.pathEl.remove());
+        this.clearSelection();
+        this.connections.forEach(conn => conn.groupEl.remove());
         this.connections = [];
         this.cancelConnection();
     }

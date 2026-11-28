@@ -127,10 +127,11 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .canvas-container:has(.graph-node) .canvas-hint { display: none; }
 .connections-layer, .graph-viewport { position: absolute; inset: 0; width: 100%; height: 100%; }
 .connections-layer { pointer-events: none; z-index: 2; }
-.graph-viewport { z-index: 3; }
+.graph-viewport { z-index: 3; pointer-events: none; }
 .connection-path, .connection-line { fill: none; stroke: var(--wire); stroke-width: 2; pointer-events: none; }
+.connection-hit {fill: none; stroke: transparent; stroke-width: 14; pointer-events: visibleStroke; cursor: pointer; }
 .temp-wire { stroke-dasharray: 5 5; }
-.graph-node { position: absolute; min-width: 210px; background: var(--surface); border: 1px solid var(--wire); border-top: 3px solid var(--wire); border-radius: 4px; cursor: move; user-select: none; }
+.graph-node { pointer-events: auto; position: absolute; min-width: 210px; background: var(--surface); border: 1px solid var(--wire); border-top: 3px solid var(--wire); border-radius: 4px; cursor: move; user-select: none; }
 .graph-node:hover, .graph-node.active { outline: 2px solid var(--ink); outline-offset: 3px; }
 .node-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border-bottom: 1px solid var(--line); background: #d6cebd; }
 .node-title { font-size: 12px; font-weight: 600; }
