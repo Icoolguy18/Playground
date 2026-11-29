@@ -1,5 +1,5 @@
 // components/nodes/NodeManager.js
-import { BADGE_MAP, DEFAULT_PARAMS } from '../Constants.js';
+import { BADGE_MAP, DEFAULT_PARAMS, LAYER_CATALOG } from '../Constants.js';
 import { connectionManager } from './ConnectionManager.js';
 import { modelState } from "../ModelState.js";
 
@@ -14,7 +14,7 @@ export function spawnNode(type, x, y) {
     nodeIdCounter++;
 
     const badgeClass = BADGE_MAP[type] || "badge-linear";
-    const shortCode = type.substring(0, 2).toUpperCase();
+    const shortCode = LAYER_CATALOG[type]?.code || type.substring(0, 2).toUpperCase();
     const params = {...(DEFAULT_PARAMS[type] || {})};
     const paramRows = Object.entries(params).map(([key, val]) => `
         <div class="node-param-row">
@@ -73,10 +73,7 @@ export function spawnNode(type, x, y) {
         });
     });
 
-    modelState.addNode({id, type, params, x, y})
-
     enableNodeDrag(node);
-    console.debug(`Added Node to modelState with values ${id}, ${type}, ${params}, ${x}, ${y}`)
     modelState.addNode({id, type, params, x, y});
     viewport.appendChild(node);
     connectionManager.attachSocketListeners(node);

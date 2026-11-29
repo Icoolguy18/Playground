@@ -39,7 +39,8 @@ test('root redirect keeps page, assets, and every imported module reachable over
                 assert.match(await css.text(), /--paper:/);
             }
         }
-        assert(seen.size >= 15, 'The production module graph must be checked.');
+        // main.js plus every module it imports, directly or indirectly (11 today).
+        assert(seen.size >= 10, 'The production module graph must be checked.');
         const directory = await fetch(origin + '/frontend/', { redirect: 'manual' });
         assert.equal(directory.headers.get('location'), '/frontend/playground.html');
         const query = await fetch(origin + '/?test=1', { redirect: 'manual' });

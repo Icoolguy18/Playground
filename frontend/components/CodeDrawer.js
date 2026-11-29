@@ -14,7 +14,7 @@ export const codeDrawer = new class CodeDrawer {
 
         this.codeOutput = document.getElementById("codeOutput")
             .querySelector("code") || document.getElementById("codeOutput");
-        this.formatBadge = document.getElementById("formatBadge");
+        this.formatBadge = document.getElementById("codeFormatBadge");
 
         this.initListeners();
     }
@@ -24,7 +24,6 @@ export const codeDrawer = new class CodeDrawer {
             this.refreshCode();
             this.drawer.classList.remove("hidden");
         });
-            console.debug("Opening code drawer");
         this.closeBtn.addEventListener("click", () =>
             this.drawer.classList.add("hidden"));
         this.exportBtn.addEventListener("click", () =>{
@@ -51,11 +50,10 @@ export const codeDrawer = new class CodeDrawer {
 
                }, 1500);
            }).catch(err => {
-               console.log("Failed to copy to clipboard: " + err);
+               console.warn("Failed to copy to clipboard: " + err);
            });
         });
         this.refreshBtn.addEventListener("click", () =>{
-            console.log("==========    Refreshed Code    ==========")
             this.refreshCode()
         });
     }
@@ -63,7 +61,6 @@ export const codeDrawer = new class CodeDrawer {
     refreshCode(){
         const graph = modelState.getGraph();
         const framework = graph.framework;
-        console.debug(framework.id)
 
         if(this.formatBadge){
             this.formatBadge.textContent = `${framework.name} ${framework.version}`;
@@ -71,14 +68,10 @@ export const codeDrawer = new class CodeDrawer {
 
         let generatedCode = "";
         if (framework.id === "pytorch_2") {
-            console.debug("generating for framework PyTorch")
             generatedCode = PyTorchEmitter.generate(graph);
-            console.debug(generatedCode)
         }
         else if(framework.id === "keras_3") {
-            console.debug("generating for keras_3");
             generatedCode = KerasEmitter.generate(graph);
-            console.debug(generatedCode)
         }
         else {
             generatedCode = `Emitter not implemented for framework ${framework.id}`

@@ -5,9 +5,6 @@ import { initComponentBrowser } from "./components/ComponentBrowser.js";
 import { spawnNode, clearWorkspace } from './components/nodes/NodeManager.js';
 import { modelState } from "./components/ModelState.js";
 
-console.log("main.js is running");
-console.debug("Loaded Model State");
-console.debug("Loaded code drawer");
 
 const togglePaletteBtn = document.getElementById("btnTogglePalette");
 if (togglePaletteBtn) {
@@ -44,23 +41,21 @@ if (btnClear) {
     btnClear.addEventListener("click", clearWorkspace);
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-    const frameworkSelector = document.getElementById("frameworkSelector");
-    if (frameworkSelector) {
-        frameworkSelector.addEventListener("change", (e) => {
-            modelState.setFramework(e.target.value);
-            codeDrawer.refreshCode()
-        });
-    }
+const frameworkSelector = document.getElementById("frameworkSelector");
+if (frameworkSelector) {
+    frameworkSelector.addEventListener("change", (e) => {
+        modelState.setFramework(e.target.value);
+        codeDrawer.refreshCode()
+    });
+}
 
-    const modelNameInput = document.getElementById("modelNameInput");
-    if (modelNameInput) {
-        modelNameInput.addEventListener("change", (e) => {
-            modelState.setModelName(e.target.value.trim());
-            codeDrawer.refreshCode()
-        })
-    }
-})
+const modelNameInput = document.getElementById("modelNameInput");
+if (modelNameInput) {
+    modelNameInput.addEventListener("change", (e) => {
+        modelState.setModelName(e.target.value.trim());
+        codeDrawer.refreshCode()
+    })
+}
 
 window.addEventListener("modelGraphUpdated", () => {
     if (!codeDrawer.drawer.classList.contains("hidden")) {
