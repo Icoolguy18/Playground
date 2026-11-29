@@ -1,6 +1,6 @@
 import { modelState } from "./ModelState.js";
 import { PyTorchEmitter } from "../emmiters/PyTorchEmmiter.js";
-import { KerasEmitter } from "../emmiters/kerasEmmiter.js";
+import { KerasEmitter } from "../emmiters/KerasEmmiter.js";
 
 
 export const codeDrawer = new class CodeDrawer {
