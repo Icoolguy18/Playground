@@ -1,36 +1,112 @@
 # Model Playground
 
-The working builder opens at `frontend/playground.html`. Its finalized UI is Neural / paper clay: a left-to-right tensor canvas, a categorized component browser and a selection-driven Settings / Details inspector.
+Model Playground is a browser-based, drag-and-drop builder for neural network models. You place layers on a canvas, wire them together into a graph, and the app generates the matching model definition in **PyTorch** or **Keras / TensorFlow**, which you can copy or download as a `.py` file.
 
-## Run locally
+It is written in plain JavaScript using native ES modules. There is no build step, no framework and no runtime dependencies. Everything runs in the browser; a small Node server is only used to serve the files locally.
 
-Install the test dependency once with `npm install`, then run:
+**Status:** v0.01. The core loop (add layers, connect them, generate code) works end to end. The generated code is a starting point and is not yet guaranteed to run; see [Known limitations](#known-limitations).
+
+## Features
+
+- **Component browser** with nine layers in four groups, searchable by name, group or description:
+  - Input & reshaping: `Input`, `Flatten`
+  - Feature layers: `Conv2d`, `MaxPool2d`, `Linear`
+  - Regularization & normalization: `Dropout`, `BatchNorm2d`
+  - Activations: `ReLU`, `Softmax`
+- **Add layers** by clicking a card or dragging it onto the canvas. Each node starts with sensible default parameters that you can edit inline.
+- **Move nodes** by dragging them; their connections follow.
+- **Connect layers** by dragging from a node's output socket to another node's input socket. Self-connections and duplicate connections are ignored.
+- **Delete** a node with its ✕ button (its connections are removed too), or click a connection to select it and press `Delete` / `Backspace` to remove it.
+- **Clear** the whole workspace in one click.
+- **Model settings:** set the model name and pick the target framework (PyTorch 2.x or Keras 3). ONNX is shown in the list but disabled (planned).
+- **Code drawer:** generates code from the current graph, refreshes as you edit while open, and lets you copy it to the clipboard or download it as `<ModelName>.py`.
+
+## Getting started
+
+Requirements: [Node.js](https://nodejs.org/) 18 or newer (the server and tests use the built-in `fetch` and `node:test`).
+
+```bash
+npm install   # installs the test-only dependency (linkedom)
+npm start     # serves the app on http://127.0.0.1:4173
+```
+
+Open http://127.0.0.1:4173 in your browser. Both `/` and the root `index.html` redirect to `frontend/playground.html`.
+
+The app has to be served over HTTP because browsers block ES module imports from `file://` URLs, so opening the HTML file directly does not work. To use another port, set `PORT` (for example `PORT=8080 npm start`, or `$env:PORT=8080; npm start` in PowerShell).
+
+## Running the tests
+
+```bash
+npm test
+```
+
+This runs every `tests/*.test.mjs` file with Node's built-in test runner. There are 11 tests, all passing:
+
+| File | What it checks |
+| --- | --- |
+| `tests/graphHelpers.test.mjs` | Topological sort: dependency order, branching graphs, isolated nodes and an empty graph. |
+| `tests/edge.test.mjs` | Connections: creating, selecting and deleting a single wire, and that `ModelState` edges stay in sync. Uses `linkedom` to fake the DOM. |
+| `tests/server.test.mjs` | The dev server: the root redirect works and the page, its CSS and every imported JS module are reachable over HTTP. |
+
+## How it works
+
+The app keeps the visual graph (DOM nodes and SVG wires) separate from the model data, and generates code only from the model data.
+
+1. **Adding a layer.** `ComponentBrowser` builds the palette from `LAYER_CATALOG`. A click or drop calls `NodeManager.spawnNode()`, which renders the node and registers `{ id, type, params, x, y }` in `ModelState`.
+2. **Connecting layers.** `ConnectionManager` draws the SVG Bézier wire and records the edge `{ fromNodeId, toNodeId }` in `ModelState`.
+3. **Change notification.** Any change to the graph dispatches a `modelGraphUpdated` window event. `main.js` listens for it and refreshes the code drawer if it is open.
+4. **Code generation.** `CodeDrawer` reads `ModelState.getGraph()`, picks the emitter for the selected framework, and each emitter runs `TopologicalSort` (Kahn's algorithm) so that layers are emitted in dependency order.
+
+`ModelState`, `ConnectionManager` and `CodeDrawer` are single shared instances (module-level singletons), so every component works on the same graph.
+
+## Project structure
 
 ```
-npm start
+ModelPlayround/
+├── index.html                  # Redirects to frontend/playground.html
+├── package.json                # npm start / npm test scripts, linkedom dev dependency
+├── scripts/
+│   └── serve.mjs               # Small static file server (port 4173) with path-traversal protection
+├── frontend/
+│   ├── playground.html         # The app page
+│   ├── playground.css          # Styles
+│   ├── main.js                 # Entry point: wires the UI controls to the components
+│   ├── components/
+│   │   ├── Constants.js        # FRAMEWORK_REGISTRY and LAYER_CATALOG (layers, groups, defaults)
+│   │   ├── ModelState.js       # Source of truth: model name, framework, nodes and edges
+│   │   ├── ComponentBrowser.js # Searchable, grouped layer palette
+│   │   ├── LayerDragAndDrop.js # Drag from the palette and drop onto the canvas
+│   │   ├── CodeDrawer.js       # Code panel: generate, copy, download
+│   │   └── nodes/
+│   │       ├── NodeManager.js       # Create, move, edit and delete nodes; clear the workspace
+│   │       └── ConnectionManager.js # Draw, select and delete connections
+│   ├── emmiters/
+│   │   ├── PyTorchEmitter.js   # Graph -> PyTorch nn.Module
+│   │   └── KerasEmitter.js     # Graph -> Keras Functional model
+│   └── util/
+│       └── graphHelpers.js     # TopologicalSort
+└── tests/
+    ├── edge.test.mjs
+    ├── graphHelpers.test.mjs
+    └── server.test.mjs
 ```
 
-Open http://127.0.0.1:4173. The app itself uses native browser modules and has no runtime package dependencies. A local server is needed for those modules; opening the HTML directly is not supported.
+## Known limitations
 
-Run checks with `npm test`.
+These are known and expected at v0.01:
 
-## Working features
+- **Parameter mapping (next version's focus).** Parameters are passed through as typed, without type checking or per-framework translation. The Keras emitter uses lowercase PyTorch-style layer names and positional PyTorch arguments (for example `tf.keras.layers.linear(512,10)`), so its output does not run yet. The PyTorch emitter does not use the `Input` node's shape, and parameter values are not validated.
+- **Linear chains only.** The emitters feed each layer the output of the previous layer in sorted order, so branching or merging graphs are not represented correctly in the generated code. There are no merge layers (such as add or concatenate).
+- **No connection rules yet.** Any output can be wired to any input, including combinations that make no sense (for example `Softmax` into `Conv2d`, or a cycle). A rule base that flags or blocks invalid connections is planned for a later version.
+- **No shape inference.** Tensor shapes are not computed, so mismatches such as `in_features` not matching the previous layer's output are not detected.
+- **Canvas controls not wired up.** The zoom, reset view and auto-layout buttons appear in the toolbar but do nothing yet.
+- **No persistence.** The graph lives in memory only and is lost when the page reloads; download the code before leaving.
+- **No training or execution.** The app only generates code. It does not run, train or validate models.
+- **ONNX export** is listed but disabled.
+- The `emmiters` folder and file names are misspelled (`emitters`); renaming them means updating the imports in `CodeDrawer.js`.
 
-- Click or drag any of the nine current operators onto the canvas.
-- Connect output and input sockets by dragging, clicking, or using Enter / Space on focused sockets. Escape cancels an unfinished connection.
-- Select an operator to edit parameters in Settings; inspect derived shapes, counts, connections and JSON in Details.
-- Move operators, zoom, fit the graph, choose curved or orthogonal connections, or arrange operators in dependency order.
-- Collapse Components and Inspector independently from the canvas toolbar. Canvas focus hides both panels and the overview rows, then restores the previous layout when you exit. Selection continues updating while the inspector stays hidden.
-- Expand Model options & color key for framework, connection routing and role colors. The canvas fills the remaining window; panels scroll independently and become drawers on smaller screens.
-- Load a connected encoder example from the empty canvas.
-- Generate, copy and export PyTorch or Keras / TensorFlow model definitions. Incomplete or invalid graphs disable copy/export and explain what needs attention.
+## Roadmap
 
-The existing `ModelState`, `NodeManager`, `ConnectionManager`, drag/drop component, code drawer and emitters are the live implementation. There is no second production graph state. Semantic colors come from `node-groups.js`; shape estimates use `util/analyzeGraph.js`.
-
-## Scope
-
-Shapes assume channel-first tensors and omit the batch dimension. Only the exposed scalar operator parameters are supported. The current operators accept one upstream tensor; explicit merge operators are not implemented. Export accepts one Input tensor and can return multiple terminal tensors when a graph branches. Keras Flatten export supports `start_dim=1`.
-
-Training options, optimizer/loss execution, persistent custom-function stores and ONNX export are planned. They are labeled accordingly. Graph edits live in memory for the current session; export code before leaving. No training is run by the browser, and the generated code has not been executed against installed ML frameworks as part of these checks.
-
-The earlier selectable design studies remain in `frontend/reference.html` and `frontend/neural-paper.html`. They are references, not the production entry point. The portfolio at `portfolio/index.html` is unchanged.
+1. Parameter mapping per framework, so that generated Keras and PyTorch code runs as is.
+2. A connection rule base that flags or blocks invalid connections.
+3. Later: a Java backend, saving and loading graphs, and further export targets.
