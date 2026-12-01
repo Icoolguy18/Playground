@@ -4,7 +4,7 @@
 //   - A param mapped to null is dropped for that framework.
 //   - Keys must match the param names in LAYER_CATALOG.
 
-import {AXIS, PARAM_TYPES, ROLE} from "./LayerHelpers.js";
+import {AXIS, PARAM_TYPES, ROLE, TYPE} from "./LayerHelpers.js";
 import {LAYER_CATALOG} from "../components/Constants.js";
 
 export const FRAMEWORK_MAP = {

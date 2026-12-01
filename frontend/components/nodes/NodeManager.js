@@ -1,7 +1,9 @@
 // components/nodes/NodeManager.js
 import { BADGE_MAP, DEFAULT_PARAMS, LAYER_CATALOG } from '../Constants.js';
+import { PARAM_TYPES, ROLE } from "../../constants/LayerHelpers.js";
 import { connectionManager } from './ConnectionManager.js';
 import { modelState } from "../ModelState.js";
+import { createParamControl } from "./ParamInputs.js";
 
 let nodeIdCounter = 1;
 
@@ -16,17 +18,6 @@ export function spawnNode(type, x, y) {
     const badgeClass = BADGE_MAP[type] || "badge-linear";
     const shortCode = LAYER_CATALOG[type]?.code || type.substring(0, 2).toUpperCase();
     const params = {...(DEFAULT_PARAMS[type] || {})};
-    const paramRows = Object.entries(params).map(([key, val]) => `
-        <div class="node-param-row">
-            <span class="node-param-label">${key}</span>
-            <input type="text" class="node-param-input" data-param="${key}" value="${val}">
-        </div>
-    `).join("") || `
-        <div class="node-param-row">
-            <span class="node-param-label">type</span>
-            <span class="node-param-val">${type}</span>
-        </div>
-    `;
 
     const node = document.createElement("div");
     node.className = "graph-node";
@@ -42,9 +33,39 @@ export function spawnNode(type, x, y) {
             </div>
             <button class="node-delete-btn" title="Remove layer">✕</button>
         </div>
-        <div class="node-body">${paramRows}</div>
+        <div class="node-body"></div>
         <div class="socket socket-output"></div>
     `;
+
+    const body = node.querySelector(".node-body");
+    for (const [paramName, spec] of Object.entries(LAYER_CATALOG[type].params)) {
+        const control = createParamControl(paramName, spec, params[paramName]);
+        if (!control) continue;
+        const row = document.createElement("div");
+        row.className = "node-param-row";
+
+        const label = document.createElement("span");
+        label.className = "node-param-label";
+        label.textContent = paramName;
+
+        row.append(label, control)
+        body.appendChild(row);
+    }
+    if (body.children.length === 0) {
+        const row = document.createElement("div");
+        row.className = "node-param-row";
+
+        const label = document.createElement("span");
+        label.className = "node-param-label";
+        label.textContent = "type";
+
+        const val = document.createElement("span");
+        val.className = "node-param-val";
+        val.textContent = type;
+
+        row.append(label, val);
+        body.appendChild(row);
+    }
 
     // Delete button handler (Fixed: passed `node` to remove wires)
     node.querySelector(".node-delete-btn").addEventListener("click", (e) => {
@@ -60,16 +81,38 @@ export function spawnNode(type, x, y) {
         input.addEventListener("mousedown", (e) => e.stopPropagation());
         input.addEventListener("click", (e) => e.stopPropagation());
 
-        input.addEventListener("input", (e) => {
-            const paramKey = e.target.getAttribute("data-param");
-            const newValue = e.target.value;
+        const eventName = input.tagName === "SELECT" ? "change" : "input";
+        input.addEventListener(eventName, (e) => {
+            const paramKey = e.target.dataset.param;
+            const spec = LAYER_CATALOG[type].params[paramKey];
+            const raw = e.target.value.trim();
 
-            const nodeData = modelState.nodes.get(id);
-            if (nodeData) {
-                nodeData.params[paramKey] = newValue;
-
-                window.dispatchEvent(new CustomEvent("modelGraphUpdated"));
+            let value;
+            if (raw === "") {
+                if (spec.role === ROLE.OPTIONAL) {
+                    value = spec.default;
+                } else {
+                    e.target.setCustomValidity("Required")
+                    e.target.title = "Required";
+                    e.target.classList.add("invalid")
+                    return;
+                }
+            } else {
+                try {
+                    value = PARAM_TYPES[spec.type].parse(raw, spec);
+                } catch (err) {
+                    e.target.setCustomValidity(err.message);
+                    e.target.title = err.message;
+                    e.target.classList.add("invalid");
+                    return
+                }
             }
+            e.target.setCustomValidity("");
+            e.target.classList.remove("invalid");
+            e.target.title = spec.description ?? "";
+
+            modelState.nodes.get(id).params[paramKey] = value;
+            window.dispatchEvent(new CustomEvent("modelGraphUpdated"));
         });
     });
 
