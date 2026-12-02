@@ -58,6 +58,8 @@ export const codeDrawer = new class CodeDrawer {
     }
 
     refreshCode(){
+        const graph = modelState.getGraph()
+        const { framework } = graph;
         const emitter = EMITTERS[framework.id];
         let generatedCode;
         if (emitter) {
@@ -66,6 +68,7 @@ export const codeDrawer = new class CodeDrawer {
             generatedCode = `Emitter not implemented for framework ${framework.id}`;
             console.warn(generatedCode);
         }
+        this.codeOutput.textContent = generatedCode;
     }
     /*updateCode(codeString) {
         document.getElementById("codeOutput").querySelector("code").textContent = codeString;
