@@ -117,7 +117,7 @@ export function spawnNode(type, x, y) {
     });
 
     enableNodeDrag(node);
-    modelState.addNode({id, type, params, x, y});
+    modelState.addNode({id, type, name, params, x, y});
     viewport.appendChild(node);
     connectionManager.attachSocketListeners(node);
     updateLayerCount();

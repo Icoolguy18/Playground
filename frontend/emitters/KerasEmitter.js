@@ -1,45 +1,28 @@
-import { TopologicalSort } from "../util/graphHelpers.js";
-export class KerasEmitter {
-    static generate(graph) {
-        const sortedNodes = TopologicalSort(graph.nodes, graph.edges);
+import {Emitter} from "./Emitter.js";
 
-        let prevLayer = "inputs"; // Track the name of the previous tensor
-        let modelLayers = [];
+export class KerasEmitter extends Emitter {
+    render(plan, graph) {
+        const steps = this.connectedSteps(plan);
 
-        sortedNodes.forEach((node, index) => {
-            if (node.type === "Input") {
-                const inputParams = node.params.shape || node.params.value ;
-                modelLayers.push(`inputs = tf.keras.Input(shape=(${inputParams}))`);
-                prevLayer = "inputs";
-                return; // Skip regular layer processing for Input
-            }
-
-            const layerName = node.type.toLowerCase();
-            const params = node.params || {};
-            for (const [key, val] of Object.entries(params)) {
-                if (val === undefined || val === null || val === "") {
-                    console.warn(`parameter "${key}" is required`);
-                }
-            }
-
-            const layerParams = Object.entries(params)
-                .map(([key, value]) => `${value}`)
-                .join(",");
-
-            const currentVar = `out_${index}`;
-
-            modelLayers.push(`${currentVar} = tf.keras.layers.${layerName}(${layerParams})(${prevLayer})`);
-            prevLayer = currentVar; // Reassign without 'let' so it carries over to the next iteration
+        // Activation is already inline in the Keras kwargs, so step.activation is not used here.
+        const lines = steps.map(step => {
+            const call = `${step.className}(${this.formatKwargs(step.kwargs)})`;
+            return step.type === "Input"
+                ? `${step.varName} = ${call}`
+                : `${step.varName} = ${call}(${step.inputVar})`;
         });
 
+        const inputVar = steps.find(step => step.type === "Input")?.varName ?? "None";
+        const output = this.outputVar(plan, steps) ?? "None";
 
-        return `import tensorflow as tf
-from tensorflow import keras
-from keras import layers
-
-${modelLayers.join('\n')}
-
-model = keras.Model(inputs=inputs, outputs=${prevLayer}, name="${graph.modelName}")
-`;
+        return [
+            "import keras",
+            "from keras import layers",
+            "",
+            ...lines,
+            "",
+            `model = keras.Model(inputs=${inputVar}, outputs=${output}, name="${graph.modelName}")`,
+            "",
+        ].join("\n");
     }
 }

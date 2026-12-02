@@ -1,39 +1,47 @@
-import { TopologicalSort } from "../util/graphHelpers.js";
+import { Emitter } from "./Emitter.js";
 
-export class PyTorchEmitter {
-    static generate(graph){
-        const sortedNodes = TopologicalSort(graph.nodes, graph.edges)
+const TORCH_ACTIVATIONS = {
+    relu: v => `torch.relu(${v})`,
+    sigmoid: v => `torch.sigmoid(${v})`,
+    tanh: v => `torch.tanh(${v})`,
+    softmax: v => `torch.softmax(${v}, dim=-1)`,
+}
 
-        let initLines = [];
-        let forwardLines = [];
-        let prevVar = "x";
+export class PyTorchEmitter extends Emitter {
+    render(plan, graph) {
+        const steps = this.connectedSteps(plan);
+        const stepVars = new Set(steps.map(step => step.varName))
 
-        sortedNodes.forEach((node, index) => {
-            if (node.type === "Input" ) return; // Input handled in the forward pass signature
+        const inputArg = steps.map(step => step.inputVar).find(v => v && !stepVars.has(v)) ?? "x";
+        const initLines = [];
+        const forwardLines = [];
+        for (const step of steps) {
+            initLines.push(`self.${step.varName} = ${step.className}(${this.formatKwargs(step.kwargs)})`);
+            forwardLines.push(`${step.varName} = self.${step.varName}(${step.inputVar})`);
+            if (step.activation) {
+                const apply = TORCH_ACTIVATIONS[step.activation];
+                if (apply) forwardLines.push(`${step.varName} = ${apply(step.varName)}`);
+                else plan.warnings.push(`${step.varName}: unknown activation "${step.activation}"`);
+            }
+        }
 
-            const layerName = `${node.type.toLowerCase()}_${index}`;
-            const paramString = Object.entries(node.params)
-                .map(([key, value]) => `${key} = ${value}`)
-                .join(", ")
+        const output = this.outputVar(plan, steps) ?? inputArg;
+        const indent = (lines, indent) => lines.map(line => " ".repeat(indent) + line);
 
-            initLines.push(`self.${layerName} = nn.${node.type}(${paramString})`);
-            const nextVar = `out_${index}`;
-            forwardLines.push(`        ${nextVar} = self.${layerName}(${prevVar})`);
-            prevVar = nextVar;
-
-        });
-
-        return `import torch
-from torch import nn
-    
-class ${graph.modelName}(nn.Module):
-    def __init__(self):
-        super().__init__()
-${initLines.map(line => `    ${line}`).join('\n')}
-        
-    def forward(self, x):
-${forwardLines.map(line => `    ${line}`).join("\n")}
-        return ${prevVar}
-        `;
+        return [
+            "import torch",
+            "from torch import nn",
+            "",
+            "",
+            `class ${graph.modelName}(nn.Module):`,
+            "    def __init__(self):",
+            "        super().__init__()",
+            ...indent(initLines, 8),
+            "",
+            `    def forward(self, ${inputArg}):`,
+            ...indent(forwardLines, 8),
+            `        return ${output}`,
+            "",
+        ].join("\n");
     }
 }

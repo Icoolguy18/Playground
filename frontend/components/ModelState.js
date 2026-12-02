@@ -4,7 +4,7 @@ export const modelState = new class ModelState{
     constructor() {
         this.modelName = "CustomModel";
         this.framework = FRAMEWORK_REGISTRY.pytorch_2;
-        this.nodes = new Map(); //Key: nodeId, Value: { id, type, params, x, y }
+        this.nodes = new Map(); //Key: nodeId, Value: { id, name, type, params, x, y }
         this.edges = [];
     }
 

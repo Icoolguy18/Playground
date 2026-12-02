@@ -1,6 +1,5 @@
 import { modelState } from "./ModelState.js";
-import { PyTorchEmitter } from "../emitters/PyTorchEmitter.js";
-import { KerasEmitter } from "../emitters/KerasEmitter.js";
+import { EMITTERS } from "../emitters/registry.js";
 
 
 export const codeDrawer = new class CodeDrawer {
@@ -59,26 +58,14 @@ export const codeDrawer = new class CodeDrawer {
     }
 
     refreshCode(){
-        const graph = modelState.getGraph();
-        const framework = graph.framework;
-
-        if(this.formatBadge){
-            this.formatBadge.textContent = `${framework.name} ${framework.version}`;
+        const emitter = EMITTERS[framework.id];
+        let generatedCode;
+        if (emitter) {
+            generatedCode = emitter.generate(graph);
+        } else {
+            generatedCode = `Emitter not implemented for framework ${framework.id}`;
+            console.warn(generatedCode);
         }
-
-        let generatedCode = "";
-        if (framework.id === "pytorch_2") {
-            generatedCode = PyTorchEmitter.generate(graph);
-        }
-        else if(framework.id === "keras_3") {
-            generatedCode = KerasEmitter.generate(graph);
-        }
-        else {
-            generatedCode = `Emitter not implemented for framework ${framework.id}`
-            console.warn(`Emitter not implemented for framework ${framework.id}`)
-        }
-        this.codeOutput.textContent = generatedCode;
-
     }
     /*updateCode(codeString) {
         document.getElementById("codeOutput").querySelector("code").textContent = codeString;
