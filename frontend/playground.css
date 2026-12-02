@@ -141,7 +141,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .node-param-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 11px; }
 .node-param-label { color: var(--muted); }
 .node-param-input { width: 80px; padding: 4px 6px; background: #eee7d9; border: 1px solid var(--line); border-radius: 3px; font: 11px var(--font-mono); text-align: right; }
-.node-param-input.invalid { border-color: #c0392b; }
+.node-param-input.invalid { border-color: #d32f2f; background: #fdecea; }
 .node-param-val { font: 11px var(--font-mono); }
 .socket { position: absolute; width: 12px; height: 12px; border: 2px solid var(--wire); border-radius: 50%; background: var(--surface); cursor: crosshair; z-index: 2; }
 .socket-input { top: -7px; left: 50%; transform: translateX(-50%); }

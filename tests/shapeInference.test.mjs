@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { inferShapes, SHAPE_RULES } from '../frontend/util/shapeInference.js';
+import { LAYER_CATALOG } from '../frontend/components/Constants.js';
+import { ROLE } from '../frontend/constants/LayerHelpers.js';
+
+const node = (id, type, params = {}) => ({ id, type, params });
+const chain = (...ids) => ids.slice(1).map((toNodeId, i) => ({ fromNodeId: ids[i], toNodeId }));
+
+test('infers every shape and inferred param along a conv -> linear chain', () => {
+    const nodes = [
+        node('in', 'Input', { shape: [3, 32, 32] }),
+        node('conv', 'Conv2d', { out_channels: 16, kernel_size: 3, stride: null }),
+        node('bn', 'BatchNorm2d'),
+        node('pool', 'MaxPool2d', { kernel_size: 2, stride: null }),
+        node('flat', 'Flatten'),
+        node('fc', 'Linear', { out_features: 10 }),
+        node('soft', 'Softmax', { dim: 'feature' })
+    ];
+    const shapes = inferShapes(nodes, chain('in', 'conv', 'bn', 'pool', 'flat', 'fc', 'soft'));
+
+    assert.deepEqual(shapes.get('in'), { inShape: null, outShape: [3, 32, 32], inferred: {} });
+    assert.deepEqual(shapes.get('conv'), { inShape: [3, 32, 32], outShape: [16, 30, 30], inferred: { in_channels: 3 } });
+    assert.deepEqual(shapes.get('bn'), { inShape: [16, 30, 30], outShape: [16, 30, 30], inferred: { num_features: 16 } });
+    assert.deepEqual(shapes.get('pool'), { inShape: [16, 30, 30], outShape: [16, 15, 15], inferred: {} });
+    assert.deepEqual(shapes.get('flat'), { inShape: [16, 15, 15], outShape: [3600], inferred: {} });
+    assert.deepEqual(shapes.get('fc'), { inShape: [3600], outShape: [10], inferred: { in_features: 3600 } });
+    assert.deepEqual(shapes.get('soft').outShape, [10]);
+});
+
+test('result does not depend on the order nodes were created in', () => {
+    const nodes = [
+        node('fc', 'Linear', { out_features: 4 }),
+        node('flat', 'Flatten'),
+        node('in', 'Input', { shape: [2, 3] })
+    ];
+    const shapes = inferShapes(nodes, chain('in', 'flat', 'fc'));
+    assert.deepEqual(shapes.get('fc').inferred, { in_features: 6 });
+});
+
+test('explicit strides are used, empty strides fall back to framework defaults', () => {
+    assert.deepEqual(SHAPE_RULES.Conv2d([1, 10, 10], { out_channels: 4, kernel_size: 3, stride: 2 }).outShape, [4, 4, 4]);
+    assert.deepEqual(SHAPE_RULES.Conv2d([1, 10, 10], { out_channels: 4, kernel_size: 3, stride: null }).outShape, [4, 8, 8]);
+    assert.deepEqual(SHAPE_RULES.MaxPool2d([1, 10, 10], { kernel_size: 3, stride: null }).outShape, [1, 3, 3]);
+});
+
+test('nodes not connected to an Input stay unknown, and so does everything after them', () => {
+    const nodes = [node('relu', 'ReLU'), node('fc', 'Linear', { out_features: 10 })];
+    const shapes = inferShapes(nodes, chain('relu', 'fc'));
+    assert.deepEqual(shapes.get('relu'), { inShape: null, outShape: null, inferred: {} });
+    assert.deepEqual(shapes.get('fc'), { inShape: null, outShape: null, inferred: {} });
+});
+
+test('a node with two inputs is unknown in v0.10', () => {
+    const nodes = [
+        node('a', 'Input', { shape: [8] }),
+        node('b', 'Input', { shape: [8] }),
+        node('relu', 'ReLU')
+    ];
+    const edges = [{ fromNodeId: 'a', toNodeId: 'relu' }, { fromNodeId: 'b', toNodeId: 'relu' }];
+    assert.equal(inferShapes(nodes, edges).get('relu').outShape, null);
+});
+
+test('impossible shapes become unknown instead of 0 or NaN', () => {
+    // kernel bigger than the image
+    assert.equal(SHAPE_RULES.Conv2d([3, 2, 2], { out_channels: 8, kernel_size: 3, stride: null }).outShape, null);
+    assert.equal(SHAPE_RULES.MaxPool2d([3, 1, 1], { kernel_size: 2, stride: null }).outShape, null);
+    // 2d layers after Flatten
+    assert.equal(SHAPE_RULES.Conv2d([784], { out_channels: 8, kernel_size: 3, stride: null }).outShape, null);
+    assert.equal(SHAPE_RULES.MaxPool2d([784], { kernel_size: 2, stride: null }).outShape, null);
+    assert.equal(SHAPE_RULES.BatchNorm2d([784], {}).outShape, null);
+});
+
+test('every catalog layer has a rule, and each rule infers exactly the INFERRED params', () => {
+    const sampleInput = [4, 8, 8];
+    const sampleParams = { shape: [4, 8, 8], out_channels: 2, kernel_size: 3, stride: null, out_features: 5, p: 0.5, dim: 'feature' };
+
+    for (const [type, definition] of Object.entries(LAYER_CATALOG)) {
+        assert.ok(SHAPE_RULES[type], `missing shape rule for ${type}`);
+        const expected = Object.entries(definition.params)
+            .filter(([, spec]) => spec.role === ROLE.INFERRED)
+            .map(([name]) => name)
+            .sort();
+        const { inferred } = SHAPE_RULES[type](sampleInput, sampleParams);
+        assert.deepEqual(Object.keys(inferred).sort(), expected, `${type} inferred params`);
+    }
+});
