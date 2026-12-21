@@ -5,26 +5,17 @@ import { EMITTERS } from "../emitters/registry.js";
 export const codeDrawer = new class CodeDrawer {
     constructor() {
         this.drawer = document.getElementById("codeDrawer");
-        this.openBtn = document.getElementById("btnToggleCode");
-        this.closeBtn = document.getElementById("btnCloseDrawer");
         this.copyBtn = document.getElementById("copyBtn");
         this.exportBtn = document.getElementById("exportBtn");
         this.refreshBtn = document.getElementById("refreshBtn");
 
         this.codeOutput = document.getElementById("codeOutput")
             .querySelector("code") || document.getElementById("codeOutput");
-        this.formatBadge = document.getElementById("codeFormatBadge");
 
         this.initListeners();
     }
 
     initListeners() {
-        this.openBtn.addEventListener("click", () => {
-            this.refreshCode();
-            this.drawer.classList.remove("hidden");
-        });
-        this.closeBtn.addEventListener("click", () =>
-            this.drawer.classList.add("hidden"));
         this.exportBtn.addEventListener("click", () =>{
             const text = this.codeOutput.textContent;
             const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
@@ -58,8 +49,10 @@ export const codeDrawer = new class CodeDrawer {
     }
 
     refreshCode(){
+        // TODO: Add refresh replication tests to make sure refresh logic and similar code are replicated correctly.
         const graph = modelState.getGraph()
         const { framework } = graph;
+        document.getElementById("codeFormatBadge").textContent = framework.name + " " + framework.version;
         const emitter = EMITTERS[framework.id];
         let generatedCode;
         if (emitter) {

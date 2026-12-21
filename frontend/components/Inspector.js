@@ -1,0 +1,142 @@
+import { codeDrawer } from "./CodeDrawer.js";
+import { modelState } from "./ModelState.js";
+import { connectionManager } from "./nodes/ConnectionManager.js";
+import { graphCards, graphXML } from "../util/graphCards.js";
+
+function downloadGraph(format) {
+    const graph = graphCards(modelState.getGraph());
+    const content = format === "json" ? JSON.stringify(graph, null, 2) : graphXML(graph);
+    const blob = new Blob([content], {type: `application/${format};charset=utf-8`});
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = (graph.modelName.replace(/[^\w.-]+/g, "_") || "model") + "." + format;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function element(tag, text) {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    return el;
+}
+
+function renderCard(body, card, framework) {
+    const fields = document.createElement("dl");
+    function row(name, value) {
+        const display = Array.isArray(value) ? value.join(" × ") : value;
+        fields.append(element("dt", name), element("dd", display ?? "Unknown"));
+    }
+    if (card.type) {
+        if (card.type !== "Input") row("Input shape", card.inputShape);
+        row("Output shape", card.outputShape);
+        row("Trainable", card.parameters.trainable?.toLocaleString());
+        row("Reused across positions", card.parameters.reusedAcrossPositions?.toLocaleString());
+        row("Shared across layers", card.parameters.sharedAcrossLayers);
+        for (const [key, value] of Object.entries({...card.params, ...card.inferred})) {
+            row(key, value ?? "Default");
+        }
+    } else {
+        row("From", card.from);
+        row("To", card.to);
+        row("Tensor shape", card.shape);
+    }
+    const link = element("a", framework.name + " documentation ↗");
+    link.href = card.documentation;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    body.replaceChildren(
+        element("small", card.type ? "LAYER / " + card.type : "CONNECTION"),
+        element("h2", card.name ?? "Tensor flow"),
+        element("p", card.description), fields,
+        element("p", "Shapes use channel-first order and omit the batch dimension."),
+        link
+    );
+}
+
+function initPane() {
+    const pane = document.getElementById("detailsPane");
+    const tabs = [...pane.querySelectorAll("button[aria-controls]")];
+    const content = tab => document.getElementById(tab.getAttribute("aria-controls"));
+
+    function show(id) {
+        pane.hidden = !id;
+        for (const tab of tabs) {
+            const panel = content(tab);
+            const active = panel.id === id;
+            if (!id || active) tab.parentElement.hidden = !id;
+            tab.setAttribute("aria-pressed", String(active));
+            panel.hidden = !active;
+        }
+        if (id === "codeDrawer") codeDrawer.refreshCode();
+    }
+
+    function close(id) {
+        const tab = tabs.find(item => content(item).id === id);
+        tab.parentElement.hidden = true;
+        if (!content(tab).hidden) {
+            const next = tabs.find(item => !item.parentElement.hidden);
+            show(next ? content(next).id : null);
+        }
+    }
+
+    for (const tab of tabs) {
+        tab.addEventListener("click", () => show(content(tab).id));
+        tab.nextElementSibling.addEventListener("click", () => close(content(tab).id));
+    }
+    document.getElementById("btnToggleCode").addEventListener("click", () => show("codeDrawer"));
+    document.getElementById("closePane").addEventListener("click", () => show(null));
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") show(null);
+    });
+    return {show, close};
+}
+
+export function initInspector() {
+    const pane = initPane();
+    const panel = document.getElementById("inspector");
+    const viewport = document.getElementById("graphViewport");
+    let selection = null;
+
+    function clear() {
+        viewport.querySelector(".active")?.classList.remove("active");
+        selection = null;
+        pane.close("inspector");
+    }
+
+    function refresh() {
+        if (!selection) return;
+        const graph = graphCards(modelState.getGraph());
+        const card = selection.id
+            ? graph.layers.find(layer => layer.id === selection.id)
+            : graph.connections.find(edge => edge.fromNodeId === selection.fromNodeId &&
+                edge.toNodeId === selection.toNodeId);
+        if (!card) return clear();
+        renderCard(panel.querySelector("div"), card, modelState.framework);
+    }
+
+    function inspect(target) {
+        viewport.querySelector(".active")?.classList.remove("active");
+        selection = target;
+        if (target.id) {
+            connectionManager.clearSelection();
+            document.getElementById(target.id).classList.add("active");
+        }
+        pane.show("inspector");
+        refresh();
+    }
+
+    viewport.addEventListener("click", event => {
+        const node = event.target.closest(".graph-node");
+        if (!node || event.target.closest(".socket, .node-delete-btn")) return;
+        inspect({id: node.id});
+    }, true);
+    window.addEventListener("inspectConnection", event => inspect(event.detail));
+    window.addEventListener("modelGraphUpdated", refresh);
+    document.getElementById("frameworkSelector").addEventListener("change", refresh);
+    document.getElementById("canvasContainer").addEventListener("mousedown", event => {
+        if (!event.target.closest(".connection, .graph-node, .canvas-toolbar")) clear();
+    });
+    for (const button of document.querySelectorAll(".graph-export button")) {
+        button.addEventListener("click", () => downloadGraph(button.dataset.format));
+    }
+}

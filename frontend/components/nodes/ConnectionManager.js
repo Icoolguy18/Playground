@@ -31,11 +31,11 @@ export const connectionManager = new class ConnectionManager {
         });
 
         document.addEventListener("mousedown", (e) => {
-            if (e.target.closest(".connection") === null) this.clearSelection()
+            if (e.target.closest("#canvasContainer") && !e.target.closest(".connection, .graph-node, .canvas-toolbar")) this.clearSelection()
         })
 
         document.addEventListener("keydown", (e) => {
-            if (this.selectedConnection === null || (e.key !== "Delete" && e.key !== "Backspace") || e.target.tagName === "INPUT")
+            if (this.selectedConnection === null || (e.key !== "Delete" && e.key !== "Backspace") || e.target.closest("input, select, textarea"))
                 return;
             e.preventDefault(); this.removeConnection(this.selectedConnection);
         })
@@ -95,6 +95,15 @@ export const connectionManager = new class ConnectionManager {
 
             const hitEl = document.createElementNS(SVG_NS, "path");
             hitEl.setAttribute("class", "connection-hit");
+            hitEl.setAttribute("tabindex", "0");
+            hitEl.setAttribute("role", "button");
+            hitEl.setAttribute("aria-label", `Inspect connection from ${sourceNode.id} to ${targetNode.id}`);
+            hitEl.addEventListener("keydown", e => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    this.selectConnection(connection);
+                }
+            });
             hitEl.addEventListener("click", (e) => {e.stopPropagation();
                 this.selectConnection(connection)
             });
@@ -158,6 +167,9 @@ export const connectionManager = new class ConnectionManager {
         this.clearSelection();
         this.selectedConnection = connection;
         this.selectedConnection.groupEl.classList.add("selected");
+        window.dispatchEvent(new CustomEvent("inspectConnection", {
+            detail: {fromNodeId: connection.fromNode.id, toNodeId: connection.toNode.id}
+        }));
     }
 
     removeConnection(connection) {

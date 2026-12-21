@@ -105,6 +105,11 @@
                 <option value="onnx" disabled>ONNX Graph Spec (planned)</option>
             </select>
                 </label>
+                <div class="graph-export">
+                    <span>Export graph</span>
+                    <button class="btn-moon" data-format="json" aria-label="Export graph as JSON">JSON</button>
+                    <button class="btn-moon" data-format="xml" aria-label="Export graph as XML">XML</button>
+                </div>
             </div>
         <section class="canvas-container" id="canvasContainer" aria-label="Architecture canvas">
             <div class="canvas-toolbar">
@@ -125,26 +130,32 @@
         </section>
             <footer class="workspace-footer"><span>Architecture, before execution</span><span>Local session · export code before leaving</span></footer>
         </section>
+        <aside id="detailsPane" aria-label="Component information and code" hidden>
+            <div class="pane-tabs">
+                <div hidden>
+                    <button aria-controls="inspector">Info</button>
+                    <button class="tool-btn" aria-label="Close Info tab">&times;</button>
+                </div>
+                <div hidden>
+                    <button aria-controls="codeDrawer">Code</button>
+                    <button class="tool-btn" aria-label="Close Code tab">&times;</button>
+                </div>
+                <button id="closePane" class="tool-btn" title="Close pane (Esc)" aria-label="Close pane">&times;</button>
+            </div>
+            <section id="inspector" aria-label="Component details" hidden>
+                <div aria-live="polite"></div>
+            </section>
+            <section id="codeDrawer" class="code-drawer" aria-label="Generated model code" hidden>
+                <div class="code-drawer-header">Model Code <span class="brand-badge" id="codeFormatBadge"></span></div>
+                <pre class="code-editor-area" id="codeOutput"><code># Generated code will appear here</code></pre>
+                <div class="code-bottom-ribbon" id="code-bottom-ribbon">
+                    <button id="refreshBtn" class="btn-moon btn-sm" title="Refresh">Refresh</button>
+                    <button id="copyBtn" class="btn-moon btn-sm" title="Copy Code">Copy</button>
+                    <button id="exportBtn" class="btn-moon btn-sm" title="Export">Export</button>
+                </div>
+            </section>
+        </aside>
     </main>
-
-    <!-- CODE DRAWER -->
-    <aside id="codeDrawer" class="code-drawer hidden" aria-label="Generated model code">
-        <div class="code-drawer-header">
-            <div class="code-drawer-title">
-                <span>Model Code</span>
-                <span class="brand-badge" id="codeFormatBadge">{PyTorch 2.x}</span>
-            </div>
-            <div class="drawer-actions">
-                <button id="btnCloseDrawer" class="tool-btn" title="Close Drawer" aria-label="Close model code">✕</button>
-            </div>
-        </div>
-        <pre class="code-editor-area" id="codeOutput"><code># Generated code will appear here</code></pre>
-        <div class="code-bottom-ribbon" id="code-bottom-ribbon">
-            <button id="refreshBtn" class="btn-moon btn-sm" title="Refresh">Refresh</button>
-            <button id="copyBtn" class="btn-moon btn-sm" title="Copy Code">Copy</button>
-            <button id="exportBtn" class="btn-moon btn-sm" title="Export">Export</button>
-        </div>
-    </aside>
 </div>
 
 <!-- Main Entry Point Script (using ES Modules) -->

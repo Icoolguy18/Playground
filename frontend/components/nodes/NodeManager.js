@@ -29,7 +29,7 @@ export function spawnNode(type, x, y) {
         <div class="node-header">
             <div class="node-title-group">
                 <span class="layer-icon-badge ${badgeClass}">${shortCode}</span>
-                <span class="node-title">${name}</span>
+                <button class="node-title" aria-label="Inspect ${name}">${name}</button>
             </div>
             <button class="node-delete-btn" title="Remove layer">✕</button>
         </div>

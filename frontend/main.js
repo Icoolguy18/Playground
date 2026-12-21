@@ -4,6 +4,7 @@ import { initDragAndDrop } from './components/LayerDragAndDrop.js';
 import { initComponentBrowser } from "./components/ComponentBrowser.js";
 import { spawnNode, clearWorkspace } from './components/nodes/NodeManager.js';
 import { modelState } from "./components/ModelState.js";
+import { initInspector } from "./components/Inspector.js";
 
 
 const togglePaletteBtn = document.getElementById("btnTogglePalette");
@@ -51,14 +52,17 @@ if (frameworkSelector) {
 
 const modelNameInput = document.getElementById("modelNameInput");
 if (modelNameInput) {
+    modelState.setModelName(modelNameInput.value.trim());
     modelNameInput.addEventListener("change", (e) => {
         modelState.setModelName(e.target.value.trim());
         codeDrawer.refreshCode()
     })
 }
 
+initInspector();
+
 window.addEventListener("modelGraphUpdated", () => {
-    if (!codeDrawer.drawer.classList.contains("hidden")) {
+    if (!codeDrawer.drawer.hidden) {
         codeDrawer.refreshCode();
     }
 });
