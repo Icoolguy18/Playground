@@ -21,6 +21,21 @@ It is written in plain JavaScript using native ES modules. There is no build ste
 - **Model settings:** set the model name and pick the target framework (PyTorch 2.x or Keras 3). ONNX is shown in the list but disabled (planned).
 - **Code drawer:** generates code from the current graph, refreshes as you edit while open, and lets you copy it to the clipboard or download it as `<ModelName>.py`.
 
+## Inspecting and exporting a graph
+
+Select a layer or wire to open **Info**. **View code** opens **Code** in the same right-hand pane. Close either tab independently or press **Escape** to close the pane. Click empty canvas to clear the selection. Documentation links follow the selected framework. Choose **JSON** or **XML** beside **Export graph** to download the current architecture, including its canvas layout. Trained weights are outside the graph.
+
+Both formats use schema version 1. The root holds `schemaVersion`, `modelName`, `framework`, `layers` and `connections`.
+
+| Card | Fields |
+| --- | --- |
+| Layer | `id`, `name`, `type`, `x`, `y`, `params`, `inferred`, `inputShape`, `outputShape`, `parameters`, `description`, `documentation` |
+| Connection | `fromNodeId`, `toNodeId`, `from`, `to`, `shape`, `description`, `documentation` |
+
+Endpoint IDs identify layers. The names in `from` and `to` are for display. Shapes use the canvas channel-first convention without a batch dimension. Unresolved shapes and counts use JSON null. XML uses a `modelGraph` root, typed scalar and array elements marked with `kind`, and repeated `layer`, `connection` or `item` elements.
+
+The `parameters.trainable` count includes biases and affine offsets. `reusedAcrossPositions` counts distinct parameters applied at multiple positions within one sample, such as a convolution kernel and its bias. This is a subset of the trainable count. `sharedAcrossLayers` is zero because each layer owns its parameters. Branching a tensor does not tie weights.
+
 ## Getting started
 
 Requirements: [Node.js](https://nodejs.org/) 18 or newer (the server and tests use the built-in `fetch` and `node:test`).
@@ -98,9 +113,9 @@ These are known and expected at v0.01:
 - **Parameter mapping (next version's focus).** Parameters are passed through as typed, without type checking or per-framework translation. The Keras emitter uses lowercase PyTorch-style layer names and positional PyTorch arguments (for example `tf.keras.layers.linear(512,10)`), so its output does not run yet. The PyTorch emitter does not use the `Input` node's shape, and parameter values are not validated.
 - **Linear chains only.** The emitters feed each layer the output of the previous layer in sorted order, so branching or merging graphs are not represented correctly in the generated code. There are no merge layers (such as add or concatenate).
 - **No connection rules yet.** Any output can be wired to any input, including combinations that make no sense (for example `Softmax` into `Conv2d`, or a cycle). A rule base that flags or blocks invalid connections is planned for a later version.
-- **No shape inference.** Tensor shapes are not computed, so mismatches such as `in_features` not matching the previous layer's output are not detected.
+- **Partial shape inference.** Disconnected layers, cycles and multiple incoming connections can leave shapes unknown.
 - **Canvas controls not wired up.** The zoom, reset view and auto-layout buttons appear in the toolbar but do nothing yet.
-- **No persistence.** The graph lives in memory only and is lost when the page reloads; download the code before leaving.
+- **Local session.** Reloading clears the graph. Download the graph or generated code before leaving.
 - **No training or execution.** The app only generates code. It does not run, train or validate models.
 - **ONNX export** is listed but disabled.
 - The `emmiters` folder and file names are misspelled (`emitters`); renaming them means updating the imports in `CodeDrawer.js`.
@@ -109,4 +124,5 @@ These are known and expected at v0.01:
 
 1. Parameter mapping per framework, so that generated Keras and PyTorch code runs as is.
 2. A connection rule base that flags or blocks invalid connections.
-3. Later: a Java backend, saving and loading graphs, and further export targets.
+3. **TODO** Import JSON and XML graphs, validate their schema and restore layers, positions and connections.
+4. Later, a Java backend and further export targets.
