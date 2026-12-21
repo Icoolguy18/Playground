@@ -4,8 +4,12 @@ import { initDragAndDrop } from './components/LayerDragAndDrop.js';
 import { initComponentBrowser } from "./components/ComponentBrowser.js";
 import { spawnNode, clearWorkspace } from './components/nodes/NodeManager.js';
 import { modelState } from "./components/ModelState.js";
+import { initCanvasView, graphPoint } from "./components/CanvasView.js";
+import { connectionManager } from "./components/nodes/ConnectionManager.js";
 import { initInspector } from "./components/Inspector.js";
 
+
+initCanvasView(modelState, connectionManager);
 
 const togglePaletteBtn = document.getElementById("btnTogglePalette");
 if (togglePaletteBtn) {
@@ -21,16 +25,9 @@ initComponentBrowser(type => {
 
     const offset = (count % 6) * 24;
 
-    const x = Math.max(10, Math.min(
-            40 + offset, canvas.clientWidth - 230
-        ));
-
-    const y = Math.max(10,
-        Math.min(
-            100 + offset, canvas.clientHeight - 180
-        ));
-
-    spawnNode(type, canvas.scrollLeft + x, canvas.scrollTop + y);
+    const rect = canvas.getBoundingClientRect();
+    const point = graphPoint(rect.left + 40, rect.top + 40);
+    spawnNode(type, point.x + offset, point.y + offset);
 });
 
 initDragAndDrop((type, x, y) => {

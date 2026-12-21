@@ -1,3 +1,4 @@
+import { graphPoint } from "./CanvasView.js";
 // components/LayerDragAndDrop.js
 export function initDragAndDrop(onDropCallback) {
     const layerCards = document.querySelectorAll(".layer-card");
@@ -20,10 +21,7 @@ export function initDragAndDrop(onDropCallback) {
         const layerType = e.dataTransfer.getData("layerType");
         if (!layerType) return;
 
-        const canvasRect = canvasContainer.getBoundingClientRect();
-        const dropX = Math.max(10, e.clientX - canvasRect.left + canvasContainer.scrollLeft - 95);
-        const dropY = Math.max(10, e.clientY - canvasRect.top + canvasContainer.scrollTop - 30);
-
-        onDropCallback(layerType, dropX, dropY);
+        const {x, y} = graphPoint(e.clientX, e.clientY);
+        onDropCallback(layerType, x - 95, y - 30);
     });
 }

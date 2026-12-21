@@ -127,7 +127,7 @@ test('clicking empty canvas clears the selection, so Delete does nothing', () =>
     connect(a, b);
     connectionManager.selectConnection(wireBetween(a, b));
 
-    document.getElementById('canvasContainer').dispatchEvent(new window.Event('mousedown', { bubbles: true }));
+    window.dispatchEvent(new window.CustomEvent('canvasDeselect'));
     pressKey(document.body, 'Delete');
 
     assert.equal(connectionManager.selectedConnection, null);

@@ -1,3 +1,4 @@
+import { graphPoint } from "../CanvasView.js";
 // components/nodes/NodeManager.js
 import { BADGE_MAP, DEFAULT_PARAMS, LAYER_CATALOG } from '../Constants.js';
 import { PARAM_TYPES, ROLE } from "../../constants/LayerHelpers.js";
@@ -126,16 +127,16 @@ export function spawnNode(type, x, y) {
 
 function enableNodeDrag(node) {
     let isDragging = false;
-    let startMouseX, startMouseY, startNodeX, startNodeY;
+    let start, startNodeX, startNodeY;
 
     node.addEventListener("mousedown", (e) => {
-        if (e.target.closest(".socket, .node-delete-btn")) return;
+        if (e.button !== 0 || e.target.closest(".socket, .node-delete-btn")) return;
 
         isDragging = true;
-        startMouseX = e.clientX;
-        startMouseY = e.clientY;
-        startNodeX = parseInt(node.style.left) || 0;
-        startNodeY = parseInt(node.style.top) || 0;
+        start = graphPoint(e.clientX, e.clientY);
+        node.classList.remove("dragged");
+        startNodeX = parseFloat(node.style.left) || 0;
+        startNodeY = parseFloat(node.style.top) || 0;
 
         node.style.zIndex = 50;
         e.preventDefault();
@@ -144,10 +145,14 @@ function enableNodeDrag(node) {
     // Single unified mousemove handler (Fixed: combined movement & wire updating)
     window.addEventListener("mousemove", (e) => {
         if (!isDragging) return;
-        const dx = e.clientX - startMouseX;
-        const dy = e.clientY - startMouseY;
-        node.style.left = `${Math.max(0, startNodeX + dx)}px`;
-        node.style.top = `${Math.max(0, startNodeY + dy)}px`;
+        const point = graphPoint(e.clientX, e.clientY);
+        const dx = point.x - start.x;
+        const dy = point.y - start.y;
+        if (Math.hypot(dx, dy) > 3) node.classList.add("dragged");
+        const x = startNodeX + dx;
+        const y = startNodeY + dy;
+        node.style.left = x + "px";
+        node.style.top = y + "px";
 
         // Live update wires connected to this node using lowercase instance
         connectionManager.updateNodeConnections(node);
@@ -157,10 +162,12 @@ function enableNodeDrag(node) {
         if (!isDragging) return;
         isDragging = false;
         node.style.zIndex = "";
+        setTimeout(() => node.classList.remove("dragged"), 0);
         const data = modelState.nodes.get(node.id);
         if (data) {
             data.x = parseFloat(node.style.left);
             data.y = parseFloat(node.style.top);
+            window.dispatchEvent(new CustomEvent("layerMoved"));
         }
     });
 }

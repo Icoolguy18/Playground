@@ -1,3 +1,4 @@
+import { graphPoint } from "../CanvasView.js";
 import { modelState } from "../ModelState.js";
 
 
@@ -10,7 +11,6 @@ export const connectionManager = new class ConnectionManager {
         this.selectedConnection = null;
 
         this.svgLayer = document.getElementById("svgConnectionsLayer");
-        this.viewport = document.getElementById("graphViewport");
 
         this.initGlobalListeners();
     }
@@ -18,7 +18,7 @@ export const connectionManager = new class ConnectionManager {
     initGlobalListeners() {
         window.addEventListener("mousemove", (e) => {
             if (!this.isConnecting || !this.tempPathEl) return;
-            const targetCoords = this.getCanvasRelativeCoords(e.clientX, e.clientY);
+            const targetCoords = graphPoint(e.clientX, e.clientY);
             const sourceCoords = this.getSocketCenter(this.activeSourceSocket);
 
             this.tempPathEl.setAttribute("d", this.getBezierPath(sourceCoords.x, sourceCoords.y, targetCoords.x, targetCoords.y));
@@ -30,9 +30,7 @@ export const connectionManager = new class ConnectionManager {
             }
         });
 
-        document.addEventListener("mousedown", (e) => {
-            if (e.target.closest("#canvasContainer") && !e.target.closest(".connection, .graph-node, .canvas-toolbar")) this.clearSelection()
-        })
+        window.addEventListener("canvasDeselect", () => this.clearSelection());
 
         document.addEventListener("keydown", (e) => {
             if (this.selectedConnection === null || (e.key !== "Delete" && e.key !== "Backspace") || e.target.closest("input, select, textarea"))
@@ -186,20 +184,8 @@ export const connectionManager = new class ConnectionManager {
     }
 
     getSocketCenter(socketEl) {
-        const viewportRect = this.viewport.getBoundingClientRect();
-        const socketRect = socketEl.getBoundingClientRect();
-        return {
-            x: socketRect.left - viewportRect.left + socketRect.width / 2,
-            y: socketRect.top - viewportRect.top + socketRect.height / 2
-        };
-    }
-
-    getCanvasRelativeCoords(clientX, clientY) {
-        const viewportRect = this.viewport.getBoundingClientRect();
-        return {
-            x: clientX - viewportRect.left,
-            y: clientY - viewportRect.top
-        };
+        const rect = socketEl.getBoundingClientRect();
+        return graphPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
     }
 
     removeNodeConnections(nodeElement) {

@@ -127,15 +127,13 @@ export function initInspector() {
 
     viewport.addEventListener("click", event => {
         const node = event.target.closest(".graph-node");
-        if (!node || event.target.closest(".socket, .node-delete-btn")) return;
+        if (!node || node.classList.contains("dragged") || event.target.closest(".socket, .node-delete-btn")) return;
         inspect({id: node.id});
     }, true);
     window.addEventListener("inspectConnection", event => inspect(event.detail));
     window.addEventListener("modelGraphUpdated", refresh);
     document.getElementById("frameworkSelector").addEventListener("change", refresh);
-    document.getElementById("canvasContainer").addEventListener("mousedown", event => {
-        if (!event.target.closest(".connection, .graph-node, .canvas-toolbar")) clear();
-    });
+    window.addEventListener("canvasDeselect", clear);
     for (const button of document.querySelectorAll(".graph-export button")) {
         button.addEventListener("click", () => downloadGraph(button.dataset.format));
     }
