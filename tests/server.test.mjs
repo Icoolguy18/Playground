@@ -16,7 +16,8 @@ test('root redirect keeps page, assets, and every imported module reachable over
         assert.equal(response.status, 200);
         assert.equal(new URL(response.url).pathname, '/frontend/playground.html');
         const html = await response.text();
-        assert.match(html, /NEURAL \/ PAPER CLAY/);
+        assert.match(html, /<title>Model Playground<\/title>/);
+        assert.doesNotMatch(html, /paper clay/i);
         const assets = [...html.matchAll(/(?:href|src)="([^"]+\.(?:css|js))"/g)].map(match => new URL(match[1], response.url));
         const seen = new Set();
         async function checkModule(url) {

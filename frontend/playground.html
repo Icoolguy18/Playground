@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="playground.css">
     <meta name="color-scheme" content="light">
-    <title>Model Playground — Neural / paper clay</title>
+    <title>Model Playground</title>
 </head>
 <body>
 <div class="playground-container">
@@ -26,7 +26,7 @@
                     <polyline points="2 12 12 17 22 12"></polyline>
                 </svg>
             </div>
-            <span class="brand-title">Model Playground<span class="brand-edition">RESEARCH</span></span>
+            <span class="brand-title">Model Playground</span>
         </div>
 
         <!-- Center Controls / Model Identifier -->
@@ -38,7 +38,7 @@
         </div>
 
         <div class="header-actions">
-            <button id="btnToggleCode" class="btn-moon btn-moon-primary">View code ↗</button>
+            <button id="btnToggleCode" class="btn-moon btn-moon-primary">View code</button>
             <button id="btnClear" class="btn-moon" title="Reset workspace">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <polyline points="3 6 5 6 21 6"></polyline>
@@ -94,8 +94,20 @@
         <!-- COMPONENT B: DISPLAY & CONNECTIONS CANVAS -->
         <section class="model-workspace" aria-label="Model architecture">
             <div class="workspace-heading">
-                <div><span class="eyebrow">NEURAL / PAPER CLAY</span><h1>Architecture workspace</h1></div>
+                <h1>Architecture workspace</h1>
                 <span class="brand-badge" id="modelLayerCount" aria-live="polite">0 Layers</span>
+                <div class="canvas-toolbar" role="group" aria-label="Canvas controls">
+                    <button class="tool-btn" id="btnZoomOut" title="Zoom out" aria-label="Zoom out">&minus;</button>
+                    <output id="zoomLevel" aria-label="Zoom level">100%</output>
+                    <button class="tool-btn" id="btnZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+                    <span class="toolbar-divider" aria-hidden="true"></span>
+                    <button class="tool-btn" id="btnResetView" title="Centre and fit graph" aria-label="Centre and fit graph">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                    <button class="tool-btn" id="btnAutoLayout" title="Auto align layers" aria-label="Auto align layers">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/></svg>
+                    </button>
+                </div>
             </div>
             <div class="workspace-options">
                 <label for="frameworkSelector">Target framework
@@ -112,23 +124,18 @@
                 </div>
             </div>
         <section class="canvas-container" id="canvasContainer" aria-label="Architecture canvas">
-            <div class="canvas-toolbar">
-                <button class="tool-btn" id="btnZoomIn" title="Zoom In">+</button>
-                <button class="tool-btn" id="btnZoomOut" title="Zoom Out">−</button>
-                <button class="tool-btn" id="btnResetView" title="Reset View">⊙</button>
-                <span class="toolbar-divider" aria-hidden="true"></span>
-                <button class="tool-btn" id="btnAutoLayout" title="Auto Align">⌥</button>
-            </div>
 
             <div class="canvas-hint">
-                <span class="empty-graph-mark" aria-hidden="true">□ ─ □ ─ □</span>
                 <h2>Start with an input tensor.</h2>
                 <p>Drag an operator from the component browser to build your architecture.</p>
             </div>
-            <svg class="connections-layer" id="svgConnectionsLayer" aria-label="Tensor connections"></svg>
-            <div class="graph-viewport" id="graphViewport"></div>
+            <div id="graphStage">
+                <div id="graphPage" aria-hidden="true" hidden></div>
+                <svg class="connections-layer" id="svgConnectionsLayer" aria-label="Tensor connections"></svg>
+                <div class="graph-viewport" id="graphViewport"></div>
+            </div>
         </section>
-            <footer class="workspace-footer"><span>Architecture, before execution</span><span>Local session · export code before leaving</span></footer>
+            <footer class="workspace-footer"><span>Drag empty space to pan &middot; Ctrl + scroll to zoom</span><span>Local session &middot; Export before leaving</span></footer>
         </section>
         <aside id="detailsPane" aria-label="Component information and code" hidden>
             <div class="pane-tabs">
