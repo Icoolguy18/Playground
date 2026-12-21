@@ -1,0 +1,94 @@
+import { LAYER_CATALOG } from "../components/Constants.js";
+import { inferShapes } from "./shapeInference.js";
+
+const kerasPaths = {
+    Input: "core_layers/input",
+    Flatten: "reshaping_layers/flatten",
+    Linear: "core_layers/dense",
+    Conv2d: "convolution_layers/convolution2d",
+    MaxPool2d: "pooling_layers/max_pooling2d",
+    BatchNorm2d: "normalization_layers/batch_normalization",
+    Dropout: "regularization_layers/dropout",
+    ReLU: "activation_layers/relu",
+    Softmax: "activation_layers/softmax"
+};
+
+function documentation(type, keras) {
+    if (keras) return `https://keras.io/api/layers/${kerasPaths[type]}/`;
+    const path = type === "Input" ? "tensors" : `generated/torch.nn.${type}`;
+    return `https://docs.pytorch.org/docs/stable/${path}.html`;
+}
+
+// Count distinct trainable scalars once, including bias or affine offset.
+function parameterCounts(type, params, shape) {
+    const { inShape, outShape } = shape ?? {};
+    let trainable = 0;
+    let positions = 1;
+    switch (type) {
+        case "Conv2d":
+            trainable = outShape ? (inShape[0] * params.kernel_size ** 2 + 1) * params.out_channels : null;
+            positions = outShape && outShape[1] * outShape[2];
+            break;
+        case "BatchNorm2d":
+            trainable = outShape ? 2 * inShape[0] : null;
+            positions = outShape && outShape[1] * outShape[2];
+            break;
+        case "Linear":
+            trainable = outShape ? (inShape.at(-1) + 1) * params.out_features : null;
+            positions = outShape && outShape.slice(0, -1).reduce((a, b) => a * b, 1);
+            break;
+    }
+    if (!Number.isSafeInteger(trainable)) trainable = null;
+    return {
+        trainable,
+        reusedAcrossPositions: trainable === null ? null : positions > 1 ? trainable : 0,
+        sharedAcrossLayers: 0
+    };
+}
+
+export function graphCards({modelName, framework, nodes, edges}) {
+    const keras = framework.id === "keras_3";
+    const shapes = inferShapes(nodes, edges);
+    const layers = nodes.map(node => {
+        const shape = shapes.get(node.id);
+        return {
+            ...node,
+            params: {...node.params},
+            description: LAYER_CATALOG[node.type].description,
+            documentation: documentation(node.type, keras),
+            inputShape: shape?.inShape ?? null,
+            outputShape: shape?.outShape ?? null,
+            inferred: shape?.inferred ?? {},
+            parameters: parameterCounts(node.type, node.params, shape)
+        };
+    });
+    const byId = new Map(layers.map(layer => [layer.id, layer]));
+    const connections = edges.map(({fromNodeId, toNodeId}) => ({
+        fromNodeId, toNodeId,
+        from: byId.get(fromNodeId).name,
+        to: byId.get(toNodeId).name,
+        shape: byId.get(fromNodeId).outputShape,
+        description: "Passes the source output tensor to the destination input. The connection has no weights of its own.",
+        documentation: keras ? "https://keras.io/guides/functional_api/" : "https://docs.pytorch.org/docs/stable/notes/modules.html"
+    }));
+    return {schemaVersion: 1, modelName, framework: framework.id, layers, connections};
+}
+
+// Field names come from the catalog. User values are always text nodes.
+export function graphXML(graph) {
+    function encode(key, value) {
+        const element = document.createElementNS(null, key);
+        if (Array.isArray(value)) {
+            const tag = {layers: "layer", connections: "connection"}[key] ?? "item";
+            element.setAttribute("kind", "array");
+            for (const item of value) element.appendChild(encode(tag, item));
+        } else if (value !== null && typeof value === "object") {
+            for (const [field, item] of Object.entries(value)) element.appendChild(encode(field, item));
+        } else {
+            element.setAttribute("kind", value === null ? "null" : typeof value);
+            if (value !== null) element.textContent = String(value);
+        }
+        return element;
+    }
+    return new XMLSerializer().serializeToString(encode("modelGraph", graph));
+}
