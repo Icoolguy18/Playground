@@ -21,6 +21,10 @@ It is written in plain JavaScript using native ES modules. There is no build ste
 - **Model settings:** set the model name and pick the target framework (PyTorch 2.x or Keras 3). ONNX is shown in the list but disabled (planned).
 - **Code drawer:** generates code from the current graph, refreshes as you edit while open, and lets you copy it to the clipboard or download it as `<ModelName>.py`.
 
+## Canvas controls
+
+Drag empty space to pan in any direction. Scroll to pan vertically or hold Shift to pan horizontally. Use **+** and **−** to zoom about the view centre, or Ctrl + scroll to zoom at the pointer. The outline follows the graph and expands when layers are placed beyond it. **Centre and fit graph** brings the architecture into view without changing its saved positions. **Auto align layers** arranges layers from top to bottom in connection order, groups parallel branches side by side and updates the exported positions.
+
 ## Inspecting and exporting a graph
 
 Select a layer or wire to open **Info**. **View code** opens **Code** in the same right-hand pane. Close either tab independently or press **Escape** to close the pane. Click empty canvas to clear the selection. Documentation links follow the selected framework. Choose **JSON** or **XML** beside **Export graph** to download the current architecture, including its canvas layout. Trained weights are outside the graph.
@@ -114,7 +118,6 @@ These are known and expected at v0.01:
 - **Linear chains only.** The emitters feed each layer the output of the previous layer in sorted order, so branching or merging graphs are not represented correctly in the generated code. There are no merge layers (such as add or concatenate).
 - **No connection rules yet.** Any output can be wired to any input, including combinations that make no sense (for example `Softmax` into `Conv2d`, or a cycle). A rule base that flags or blocks invalid connections is planned for a later version.
 - **Partial shape inference.** Disconnected layers, cycles and multiple incoming connections can leave shapes unknown.
-- **Canvas controls not wired up.** The zoom, reset view and auto-layout buttons appear in the toolbar but do nothing yet.
 - **Local session.** Reloading clears the graph. Download the graph or generated code before leaving.
 - **No training or execution.** The app only generates code. It does not run, train or validate models.
 - **ONNX export** is listed but disabled.
