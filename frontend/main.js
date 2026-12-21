@@ -29,7 +29,7 @@ initComponentBrowser(type => {
             100 + offset, canvas.clientHeight - 180
         ));
 
-    spawnNode(type, x, y);
+    spawnNode(type, canvas.scrollLeft + x, canvas.scrollTop + y);
 });
 
 initDragAndDrop((type, x, y) => {

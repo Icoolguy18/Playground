@@ -129,7 +129,7 @@ function enableNodeDrag(node) {
     let startMouseX, startMouseY, startNodeX, startNodeY;
 
     node.addEventListener("mousedown", (e) => {
-        if (e.target.classList.contains("socket")) return;
+        if (e.target.closest(".socket, .node-delete-btn")) return;
 
         isDragging = true;
         startMouseX = e.clientX;
@@ -157,6 +157,11 @@ function enableNodeDrag(node) {
         if (!isDragging) return;
         isDragging = false;
         node.style.zIndex = "";
+        const data = modelState.nodes.get(node.id);
+        if (data) {
+            data.x = parseFloat(node.style.left);
+            data.y = parseFloat(node.style.top);
+        }
     });
 }
 
@@ -172,6 +177,7 @@ export function clearWorkspace() {
     }
     nodeIdCounter = 1;
     updateLayerCount();
+    window.dispatchEvent(new CustomEvent("modelGraphUpdated"));
 }
 
 function updateLayerCount() {

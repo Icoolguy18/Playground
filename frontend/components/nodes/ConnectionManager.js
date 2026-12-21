@@ -119,6 +119,7 @@ export const connectionManager = new class ConnectionManager {
         }
         modelState.addEdge(sourceNode.id, targetNode.id);
         this.cancelConnection();
+        if (!exists) window.dispatchEvent(new CustomEvent("modelGraphUpdated"));
     }
 
     cancelConnection() {
