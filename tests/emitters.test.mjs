@@ -19,6 +19,14 @@ const UPDATE = process.env.UPDATE_GOLDEN === '1';
 const node = (id, type, name, params = {}) => ({ id, type, name, params });
 const chain = (...ids) => ids.slice(1).map((toNodeId, i) => ({ fromNodeId: ids[i], toNodeId }));
 
+test('Keras constructs list layers and preserves the same slot order', () => {
+    const code = EMITTERS.keras_3.generate(mergeGraph());
+    assert.ok(code.includes('residual = layers.Add()([positive, x, masked])'));
+    assert.ok(code.includes('joined = layers.Concatenate(axis=-1)([residual, x])'));
+    assert.ok(code.includes('inputs=x, outputs=joined'));
+    assert.match(EMITTERS.keras_3.generate(mergeGraph([3,5,7], 'width')), /axis=2/);
+});
+
 test('PyTorch emits ordered function calls inside forward only', () => {
     const code = EMITTERS.pytorch_2.generate(mergeGraph());
     assert.ok(code.includes('residual = torch.add(torch.add(positive, x), masked)'));

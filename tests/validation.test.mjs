@@ -26,6 +26,7 @@ test("both emitters stop before rendering an invalid join or dropping an output"
         assert.equal(emitter.preview(split).code, null);
         const missingShape = emitter.preview(graph(residual, links));
         assert.equal(missingShape.code, null);
+        assert.equal(missingShape.issues[0].code, "unresolved-shape");
     }
 });
 
