@@ -29,20 +29,20 @@ function tensorflowDocumentation(type) {
 
 // Count distinct trainable scalars once, including bias or affine offset.
 function parameterCounts(type, params, shape) {
-    const { inShape, outShape } = shape ?? {};
+    const { outShape, inferred } = shape ?? {};
     let trainable = 0;
     let positions = 1;
     switch (type) {
         case "Conv2d":
-            trainable = outShape ? (inShape[0] * params.kernel_size ** 2 + 1) * params.out_channels : null;
-            positions = outShape && outShape[1] * outShape[2];
+            trainable = outShape ? (inferred.in_channels * params.kernel_size ** 2 + 1) * params.out_channels : null;
+            positions = outShape && outShape.reduce((a, b) => a * b, 1) / params.out_channels;
             break;
         case "BatchNorm2d":
-            trainable = outShape ? 2 * inShape[0] : null;
-            positions = outShape && outShape[1] * outShape[2];
+            trainable = outShape ? 2 * inferred.num_features : null;
+            positions = outShape && outShape.reduce((a, b) => a * b, 1) / inferred.num_features;
             break;
         case "Linear":
-            trainable = outShape ? (inShape.at(-1) + 1) * params.out_features : null;
+            trainable = outShape ? (inferred.in_features + 1) * params.out_features : null;
             positions = outShape && outShape.slice(0, -1).reduce((a, b) => a * b, 1);
             break;
     }
@@ -58,7 +58,7 @@ export function graphCards(source) {
     const {modelName, nodes, edges} = buildGraphIR(source);
     const {framework} = source;
     const keras = framework.id === "keras_3";
-    const shapes = inferShapes(nodes, edges);
+    const shapes = inferShapes(nodes, edges, framework.layout);
     const layers = nodes.map((node, index) => {
         const shape = shapes.get(node.id);
         const {x, y} = source.nodes[index];
@@ -84,7 +84,7 @@ export function graphCards(source) {
         documentation: keras ? "https://keras.io/guides/functional_api/" : "https://docs.pytorch.org/docs/stable/notes/modules.html",
         tensorflowDocumentation: "https://www.tensorflow.org/guide/keras/functional_api"
     }));
-    return {schemaVersion: 1, modelName, framework: framework.id, layers, connections};
+    return {schemaVersion: 1, modelName, framework: framework.id, layout: framework.layout, layers, connections};
 }
 
 // Field names come from the catalog. User values are always text nodes.

@@ -42,7 +42,7 @@ function renderCard(body, card, framework) {
         row("Reused across positions", card.parameters.reusedAcrossPositions?.toLocaleString());
         row("Shared across layers", card.parameters.sharedAcrossLayers);
         for (const [key, value] of Object.entries({...card.params, ...card.inferred})) {
-            row(key, value ?? "Default");
+            row(key === "shape" ? "Canvas shape" : key, value ?? "Default");
         }
     } else {
         row("From", card.from);
@@ -54,7 +54,7 @@ function renderCard(body, card, framework) {
         element("small", card.type ? "LAYER / " + card.type : "CONNECTION"),
         element("h2", card.name ?? "Tensor flow"),
         element("p", card.description), fields,
-        element("p", "Shapes use channel-first order and omit the batch dimension."),
+        element("p", `Image tensors use ${framework.layout === "channels_last" ? "H × W × C" : "C × H × W"} without the batch dimension.`),
         documentationLink(primary, card.documentation),
         document.createElement("br"),
         documentationLink("TensorFlow", card.tensorflowDocumentation)

@@ -123,6 +123,7 @@ test("graph preserves positions, parameter reuse, unknown shapes and XML text", 
     globalThis.XMLSerializer = class { serializeToString(el) { return el.toString(); } };
     const xml = new DOMParser().parseFromString(graphXML(graph), "application/xml");
     assert.equal(xml.querySelector("modelName").textContent, graph.modelName);
+    assert.equal(xml.querySelector("layout").textContent, "channels_last");
     assert.equal(xml.querySelectorAll("connection").length, 3);
     assert.equal(xml.querySelectorAll("layer")[1].querySelector("x").textContent, "250");
     assert.equal(xml.querySelector("connection fromNodeId").textContent, "node_1");
@@ -132,6 +133,7 @@ test("graph preserves positions, parameter reuse, unknown shapes and XML text", 
 
 test("graph exports preserve both incoming wires on linear_7 before validation", () => {
     clearWorkspace();
+    modelState.setFramework("keras_3");
     // Reproduce the branch order in the supplied customModel XML.
     const types = ["Input", "Linear", "Conv2d", "Conv2d", "Flatten", "Linear", "Linear", "Softmax"];
     const ids = [1, 3, 4, 5, 6, 7, 8, 9];
@@ -150,6 +152,19 @@ test("graph exports preserve both incoming wires on linear_7 before validation",
         .map(edge => [edge.from, edge.inputIndex]);
     const snapshot = cards();
     assert.deepEqual(incoming(snapshot), [["flatten_6", 0], ["linear_8", 1]]);
+    assert.equal(snapshot.layout, "channels_last");
+    assert.deepEqual(snapshot.layers[1].outputShape, [224, 224, 10]);
+    assert.equal(snapshot.layers[1].parameters.trainable, 40);
+    assert.equal(snapshot.layers[1].parameters.reusedAcrossPositions, 40);
+    assert.equal(snapshot.layers[2].parameters.trainable, 896);
+    assert.equal(snapshot.layers[4].outputShape[0], 1548800);
+    assert.deepEqual(snapshot.connections.find(edge => edge.from === "linear_8").shape, [224,224,10]);
+    modelState.setFramework("pytorch_2");
+    const torch = cards();
+    assert.deepEqual(torch.layers[1].outputShape, [3,224,10]);
+    assert.equal(torch.layers[1].parameters.trainable, 2250);
+    assert.deepEqual(torch.layers[0].params.shape, snapshot.layers[0].params.shape);
+    modelState.setFramework("keras_3");
     for (const emitter of Object.values(EMITTERS)) {
         const {code, issues} = emitter.preview(modelState.getGraph());
         assert.equal(code, null);
