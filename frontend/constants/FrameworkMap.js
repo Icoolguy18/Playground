@@ -139,7 +139,8 @@ export function translateLayer(layerType, params, framework, sampleRank = 1) {
     const layerMap = FRAMEWORK_MAP[framework.id][layerType];
     if (!layerMap) return null;
 
-    const kwargs = Object.entries(layerMap.fixed ?? {}).map(([key, value]) => [key, JSON.stringify(value)]);
+    const kwargs = Object.entries(layerMap.fixed ?? {}).map(([key, value]) => [key,
+        typeof value === "boolean" ? (value ? "True" : "False") : JSON.stringify(value)]);
     const definition = LAYER_CATALOG[layerType];
     for (const [name, spec] of Object.entries(definition.params)) {
         const value = params[name] ?? (spec.role === ROLE.REQUIRED ? spec.default : undefined);

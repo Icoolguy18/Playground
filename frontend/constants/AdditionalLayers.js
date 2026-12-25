@@ -95,6 +95,27 @@ register("AvgPool2d", "AP", "Average each spatial window with valid padding.", {
     shapeRule:"pool", kerasPath:"pooling_layers/average_pooling2d",
     params:{kernel_size:integer(2), stride:{type:TYPE.INT, role:ROLE.OPTIONAL, default:null}}});
 
+// Keep singleton spatial axes on both targets so either pool can precede Flatten.
+const imageLayer = {group:"Feature layers", kind:"layer", badgeClass:"badge-conv"};
+for (const [type, code, method, path] of [
+    ["GlobalAvgPool2d", "GA", "Average", "average"],
+    ["GlobalMaxPool2d", "GM", "Max", "max"]
+]) {
+    register(type, code, "Reduce each image channel to its " + path + ", retaining spatial axes.", {
+        pytorch_2: target("nn.Adaptive" + (method === "Max" ? "Max" : "Avg") + "Pool2d", {}, {output_size:1}),
+        keras_3: keras("Global" + method + "Pooling2D", {}, {keepdims:true})
+    }, {...imageLayer, aliases:"Global" + method + "Pooling2D", shapeRule:"globalPool",
+        kerasPath:"pooling_layers/global_" + path + "_pooling2d"});
+}
+register("ZeroPad2d", "ZP", "Add an equal zero border on all four sides.", {
+    pytorch_2: torch("ZeroPad2d", {padding:"padding"}),
+    keras_3: keras("ZeroPadding2D", {padding:"padding"})
+}, {...imageLayer, shapeRule:"pad", params:{padding:integer(1)}, kerasPath:"reshaping_layers/zero_padding2d"});
+register("Upsample", "UP", "Enlarge an image using nearest-neighbour interpolation.", {
+    pytorch_2: torch("Upsample", {scale_factor:"scale_factor"}),
+    keras_3: keras("UpSampling2D", {scale_factor:"size"})
+}, {...imageLayer, shapeRule:"resize", params:{scale_factor:integer(2)}, kerasPath:"reshaping_layers/up_sampling2d"});
+
 for (const [type, code, fn] of [
     ["Multiply", "MUL", "mul"], ["Maximum", "MAX", "maximum"], ["Minimum", "MIN", "minimum"],
     ["Subtract", "SUB", "sub"], ["Average", "AVG", null]

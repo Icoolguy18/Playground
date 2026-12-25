@@ -46,7 +46,18 @@ export const SHAPE_RULES = {
     }
 };
 
+function imageTransform(transform) {
+    return (shape, params, layout) => {
+        if (shape.length !== 3) return result(null);
+        const channel = sampleAxis("channel", shape.length, layout);
+        return result(shape.map((n, i) => i === channel ? n : transform(n, params)));
+    };
+}
+
 const sharedRules = {
+    globalPool: imageTransform(() => 1),
+    pad: imageTransform((n, p) => n + 2 * p.padding),
+    resize: imageTransform((n, p) => n * p.scale_factor),
     preserve: SHAPE_RULES.ReLU,
     image: shape => result(shape.length === 3 ? [...shape] : null),
     pool: SHAPE_RULES.MaxPool2d,

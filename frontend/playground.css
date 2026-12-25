@@ -110,7 +110,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .badge-conv { background: #ddd0b8; color: #785b3e; }
 .badge-activation { background: #dec6c5; color: #814e59; }
 .badge-norm { background: #c7d0bf; color: #49645a; }
-.layer-name { font-size: 12px; }
+.layer-name { font-size: 12px; overflow-wrap: anywhere; }
+.layer-info, .node-title-group { min-width: 0; }
+.node-title { overflow-wrap: anywhere; }
 .drag-handle { color: var(--muted); font-size: 14px; }
 .browser-help { margin: 0 18px; padding: 16px 0 20px; border-top: 1px solid var(--line); font-size: 11px; line-height: 1.7; color: var(--muted); }
 .browser-help strong { display: block; font-weight: 600; color: var(--ink); margin-bottom: 5px; }
