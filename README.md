@@ -29,7 +29,7 @@ Drag empty space to pan in any direction. Scroll to pan vertically or hold Shift
 
 Select a layer or wire to open **Info**. **View code** opens **Code** in the same right-hand pane. Close each tab independently or press **Escape** to close the pane. Click empty canvas to clear the selection. Each card links to the selected framework and the corresponding TensorFlow documentation. Choose **JSON** or **XML** beside **Export graph** to download the current architecture, including its canvas layout. Trained weights are outside the graph.
 
-Both formats use schema version 1. The root holds `schemaVersion`, `modelName`, `framework`, `layers` and `connections`.
+Both formats use schema version 1. The root holds `schemaVersion`, `modelName`, `framework`, `layout`, `layers` and `connections`.
 
 | Card | Fields |
 | --- | --- |
@@ -38,11 +38,24 @@ Both formats use schema version 1. The root holds `schemaVersion`, `modelName`, 
 
 `inputIndex` is a zero-based position at the destination. Each layer has its own sequence. Canvas wires take their positions in connection order. Removing a wire closes the gap and reconnecting it places it last. Earlier version 1 records without this field use their order in the edge list.
 
-Endpoint IDs identify layers. The names in `from` and `to` are for display. Shapes use the canvas channel-first convention without a batch dimension. Unresolved shapes and counts use JSON null. XML uses a `modelGraph` root, typed scalar and array elements marked with `kind`, and repeated `layer`, `connection` or `item` elements.
+Endpoint IDs identify layers. The names in `from` and `to` are for display. Shapes omit the batch dimension. Unresolved shapes and counts use JSON null. XML uses a `modelGraph` root, typed scalar and array elements marked with `kind`, and repeated `layer`, `connection` or `item` elements.
+
+## Tensor shapes
+
+Enter images as `(channels, height, width)` on the canvas. The Input layer's `params.shape` keeps this order across framework switches. Inferred layer and wire shapes follow the exported `layout`. Earlier exports without that field used channel-first shapes. Vectors and matrices keep their original dimension order.
+
+Linear and Dense project the last dimension. For the same canvas input and ten output features, switching frameworks can therefore change which dimension the model projects.
+
+| Target | Input tensor | Output tensor | Trainable parameters |
+| --- | --- | --- | --- |
+| PyTorch | (3, 224, 224) | (3, 224, 10) | 2,250 |
+| Keras | (224, 224, 3) | (224, 224, 10) | 40 |
+
+The shape engine supports ordered merge inputs. Add requires equal shapes. Concat requires equal ranks and matching sizes outside the chosen axis. The feature axis means the last sample dimension. Choose channel for an image's channel axis. Merge editing and Python generation are still pending.
 
 The `parameters.trainable` count includes biases and affine offsets. `reusedAcrossPositions` counts distinct parameters applied at multiple positions within one sample, such as a convolution kernel and its bias. This is a subset of the trainable count. `sharedAcrossLayers` is zero because each layer owns its parameters. Branching a tensor does not tie weights.
 
-## Graph representation (v0.30)
+## Graph representation (v0.31)
 
 Code generation and graph cards both start from `buildGraphIR` in `frontend/graph/graphIR.js`. The snapshot copies the model name, node IDs, names, operation types, parameters and ordered connections. The editor owns canvas positions and the caller selects the framework. The exported cards combine these with the snapshot.
 
@@ -139,9 +152,13 @@ These are known and expected at v0.01:
 - **ONNX export** is listed but disabled.
 - The `emmiters` folder and file names are misspelled (`emitters`); renaming them means updating the imports in `CodeDrawer.js`.
 
+## Branch workflow
+
+Keep stable releases on `mainline`. Integrate the architecture changes on `v0.30`. Start each component on a temporary `feature/<component>` branch from the integration tip. Review its incremental commits and tests before merging. Record the reviewed milestone with an annotated version tag on the integrated commit. Retire the feature branch after the merge. Use explicit `refs/tags/...` for historical milestones that also have a branch of the same name.
+
 ## Roadmap
 
-1. Make shape inference aware of framework tensor layouts.
-2. Support ordered multi-input execution plans and merge operations in both emitters.
+1. Build an execution plan with ordered inputs.
+2. Translate merge operations into framework-specific calls in both emitters.
 3. **TODO** Import JSON and XML graphs, validate their schema and restore layers, positions and connections.
 4. Later, a Java backend and further export targets.
