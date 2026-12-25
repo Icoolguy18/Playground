@@ -7,15 +7,11 @@ import {inputsOf} from "../graph/graphIR.js";
 // Each step: { id, type, varName, inputVar, className, kwargs, activation }
 export function buildPlan(graph, framework) {
 
-    const shapes = inferShapes(graph.nodes, graph.edges);
+    const shapes = inferShapes(graph.nodes, graph.edges, framework.layout);
     const nodesById = new Map(graph.nodes.map(n => [n.id, n]));
     const varNames = new Map();
     const steps = [];
-    const warnings = [];
-
-    if (!graph.nodes.some(n => n.type === "Input")) {
-        warnings.push("Model has no Input layer");
-    }
+    const issues = [];
 
     for (const [id, shape] of shapes) {
         const node = nodesById.get(id);
@@ -29,19 +25,18 @@ export function buildPlan(graph, framework) {
         const inEdges = inputsOf(graph, node.id);
         const inputVar = inEdges.length === 1 ? varNames.get(inEdges[0].fromNodeId) : null;
 
-        if (inEdges.length > 1) {
-            warnings.push(`${varName} has more than one input`);
-        }
-        if (node.type !== "Input" && shape.outShape === null) {
-            warnings.push(`${varName}: shape could not be inferred`);
-        }
-
-        // The stored shape is channels-first (C, H, W); channels-last frameworks want (H, W, C).
-        if (node.type === "Input" && framework.layout === "channels_last" && Array.isArray(merged.shape)) {
-            merged.shape = [...merged.shape.slice(1), merged.shape[0]];
+        if (shape.outShape === null) {
+            // Report the failing layer once, rather than every downstream dependency.
+            if (node.type === "Input" || shape.inShape) {
+                issues.push({code: "unresolved-shape", severity: "error", nodeIds: [id],
+                    message: `${varName} (${node.type}) cannot infer an output for [${shape.inShape ?? node.params.shape}]. Check the dimensions and parameters.`});
+            }
+            continue;
         }
 
-        const layer = translateLayer(node.type, merged, framework);
+        if (node.type === "Input") merged.shape = shape.outShape;
+
+        const layer = translateLayer(node.type, merged, framework, shape.inShape?.length);
         if (!layer) continue; // no equivalent layer in this framework
 
         const activation = (node.params.activation && node.params.activation !== "none")
@@ -50,5 +45,5 @@ export function buildPlan(graph, framework) {
         steps.push({id, type: node.type, varName, inputVar, className: layer.className, kwargs: layer.kwargs, activation});
     }
 
-    return {steps, warnings};
+    return {steps, issues, warnings: []};
 }

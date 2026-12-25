@@ -115,7 +115,7 @@ export const LAYOUT_AXES = {
     channels_last: { [AXIS.BATCH]: 0, [AXIS.HEIGHT]: 1, [AXIS.WIDTH]: 2, [AXIS.CHANNEL]: -1, [AXIS.FEATURE]: -1,},
 };
 
-export function translateLayer(layerType, params, framework) {
+export function translateLayer(layerType, params, framework, sampleRank = 1) {
     const layerMap = FRAMEWORK_MAP[framework.id][layerType];
     if (!layerMap) return null;
 
@@ -134,7 +134,8 @@ export function translateLayer(layerType, params, framework) {
 
         if (name === "activation" && value === "none") continue;
         const text = spec.type === TYPE.AXIS ?
-            String(LAYOUT_AXES[framework.layout][value]) : PARAM_TYPES[spec.type].format(value);
+            String(value === AXIS.FEATURE && sampleRank > 1 ? -1 : LAYOUT_AXES[framework.layout][value]) :
+            PARAM_TYPES[spec.type].format(value);
 
         kwargs.push([mappedName, text]);
     }

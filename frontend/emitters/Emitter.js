@@ -32,10 +32,8 @@ export class Emitter {
         }
         if (issues.some(i => i.severity === "error")) return {plan: null, issues};
         const plan = buildPlan(graph, this.framework);
-        if (plan.warnings.length) {
-            for (const message of plan.warnings) {
-                issues.push({code: "unresolved-shape", severity: "error", message, nodeIds: []});
-            }
+        if (plan.issues.length) {
+            issues.push(...plan.issues);
             return {plan: null, issues};
         }
         return {graph, plan, issues};
