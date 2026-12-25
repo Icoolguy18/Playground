@@ -5,6 +5,7 @@ import { parseHTML, DOMParser } from "linkedom";
 import { graphCards, graphXML } from "../frontend/util/graphCards.js";
 import { modelState } from "../frontend/components/ModelState.js";
 import { DEFAULT_PARAMS } from "../frontend/components/Constants.js";
+import { initComponentBrowser } from "../frontend/components/ComponentBrowser.js";
 import { EMITTERS } from "../frontend/emitters/registry.js";
 
 const {window, document} = parseHTML(readFileSync(new URL("../frontend/playground.html", import.meta.url), "utf8"));
@@ -177,5 +178,52 @@ test("graph exports preserve both incoming wires on linear_7 before validation",
     modelState.addEdge("node_6", "node_7");
     assert.deepEqual(incoming(cards()), [["linear_8", 0], ["flatten_6", 1]]);
     assert.equal(snapshot.connections.length, 8);
+    // Repair the same eight-layer graph with a second Flatten and an explicit join.
+    modelState.removeEdge("node_6","node_7");
+    modelState.removeEdge("node_8","node_7");
+    modelState.addNode({id:"flat", name:"flatten_10", type:"Flatten", params:{}});
+    modelState.addNode({id:"cat", name:"concat_11", type:"Concat", params:{dim:"feature"}});
+    for (const [from,to] of [["node_8","flat"], ["node_6","cat"], ["flat","cat"], ["cat","node_7"]]) {
+        modelState.addEdge(from,to);
+    }
+    const repaired = modelState.getGraph();
+    const dense = cards().layers.find(layer => layer.name === "linear_7");
+    assert.equal(dense.inferred.in_features, 2050560);
+    assert.equal(dense.parameters.trainable, 20505610);
+    assert.match(EMITTERS.keras_3.generate(repaired), /linear_7 = layers.Dense\(units=10\)\(concat_11\)/);
+    assert.match(EMITTERS.pytorch_2.generate(repaired), /in_features=1555520, out_features=10/);
+    clearWorkspace();
+});
+
+test("the palette builds a residual graph with ordered inspector and export slots", () => {
+    clearWorkspace();
+    modelState.setFramework("pytorch_2");
+    initComponentBrowser(type => spawnNode(type, 20, 20));
+    for (const type of ["Input","ReLU","Add","Concat"]) {
+        document.querySelector(`.layer-card[data-type="${type}"]`).click();
+    }
+    const [source, relu, add, concat] = document.querySelectorAll(".graph-node");
+    connect(source, relu);
+    connect(source, add);
+    connect(relu, add);
+    connect(add, concat);
+    connect(source, concat);
+    concat.click();
+    const panel = document.getElementById("inspector");
+    assert.match(panel.textContent, /Input 1.*Input 2/);
+    assert.ok(panel.querySelector("a").href.endsWith("torch.cat.html"));
+    const cards = graphCards(modelState.getGraph());
+    assert.deepEqual(cards.layers[3].inputShapes, [[3,224,224],[3,224,224]]);
+    assert.deepEqual(cards.layers[3].outputShape, [3,224,448]);
+    assert.equal(cards.layers[2].parameters.trainable, 0);
+    assert.ok(cards.layers[2].tensorflowDocumentation.endsWith("/Add"));
+    assert.ok(cards.layers[3].tensorflowDocumentation.endsWith("/Concatenate"));
+    assert.deepEqual(cards.connections.slice(-2).map(edge => edge.inputIndex), [0,1]);
+    document.getElementById("btnToggleCode").click();
+    assert.match(document.getElementById("codeOutput").textContent, /torch.cat\(\[add_3, input_1\], dim=-1\)/);
+    connectionManager.removeConnection(connectionManager.connections.at(-1));
+    document.getElementById("btnValidate").click();
+    assert.match(document.getElementById("validation").textContent, /expects at least 2 inputs/);
+    document.getElementById("closePane").click();
     clearWorkspace();
 });
