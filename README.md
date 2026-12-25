@@ -27,14 +27,14 @@ Drag empty space to pan in any direction. Scroll to pan vertically or hold Shift
 
 ## Inspecting and exporting a graph
 
-Select a layer or wire to open **Info**. **View code** opens **Code** in the same right-hand pane. Close either tab independently or press **Escape** to close the pane. Click empty canvas to clear the selection. Documentation links follow the selected framework. Choose **JSON** or **XML** beside **Export graph** to download the current architecture, including its canvas layout. Trained weights are outside the graph.
+Select a layer or wire to open **Info**. **View code** opens **Code** in the same right-hand pane. Close either tab independently or press **Escape** to close the pane. Click empty canvas to clear the selection. Each card links to the selected framework and the corresponding TensorFlow documentation. Choose **JSON** or **XML** beside **Export graph** to download the current architecture, including its canvas layout. Trained weights are outside the graph.
 
 Both formats use schema version 1. The root holds `schemaVersion`, `modelName`, `framework`, `layers` and `connections`.
 
 | Card | Fields |
 | --- | --- |
-| Layer | `id`, `name`, `type`, `x`, `y`, `params`, `inferred`, `inputShape`, `outputShape`, `parameters`, `description`, `documentation` |
-| Connection | `fromNodeId`, `toNodeId`, `from`, `to`, `shape`, `description`, `documentation` |
+| Layer | `id`, `name`, `type`, `x`, `y`, `params`, `inferred`, `inputShape`, `outputShape`, `parameters`, `description`, `documentation`, `tensorflowDocumentation` |
+| Connection | `fromNodeId`, `toNodeId`, `from`, `to`, `shape`, `description`, `documentation`, `tensorflowDocumentation` |
 
 Endpoint IDs identify layers. The names in `from` and `to` are for display. Shapes use the canvas channel-first convention without a batch dimension. Unresolved shapes and counts use JSON null. XML uses a `modelGraph` root, typed scalar and array elements marked with `kind`, and repeated `layer`, `connection` or `item` elements.
 

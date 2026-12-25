@@ -20,6 +20,14 @@ function element(tag, text) {
     return el;
 }
 
+function documentationLink(name, url) {
+    const link = element("a", name + " documentation ↗");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    return link;
+}
+
 function renderCard(body, card, framework) {
     const fields = document.createElement("dl");
     function row(name, value) {
@@ -40,16 +48,15 @@ function renderCard(body, card, framework) {
         row("To", card.to);
         row("Tensor shape", card.shape);
     }
-    const link = element("a", framework.name + " documentation ↗");
-    link.href = card.documentation;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
+    const primary = framework.id === "keras_3" ? "Keras" : framework.name;
     body.replaceChildren(
         element("small", card.type ? "LAYER / " + card.type : "CONNECTION"),
         element("h2", card.name ?? "Tensor flow"),
         element("p", card.description), fields,
         element("p", "Shapes use channel-first order and omit the batch dimension."),
-        link
+        documentationLink(primary, card.documentation),
+        document.createElement("br"),
+        documentationLink("TensorFlow", card.tensorflowDocumentation)
     );
 }
 

@@ -26,6 +26,9 @@ test("inspector updates when wired, selects an edge and closes on removal", () =
     conv.click();
     assert.equal(panel.hidden, false);
     assert.match(panel.textContent, /Unknown/);
+    const links = panel.querySelectorAll("a");
+    assert.match(links[0].href, /docs\.pytorch\.org/);
+    assert.equal(links[1].href, "https://www.tensorflow.org/api_docs/python/tf/keras/layers/Conv2D");
     assert.ok(conv.classList.contains("active"));
     const pane = document.getElementById("detailsPane");
     const code = document.getElementById("codeDrawer");
@@ -50,6 +53,7 @@ test("inspector updates when wired, selects an edge and closes on removal", () =
     const wire = connectionManager.connections[0];
     wire.hitEl.dispatchEvent(new window.Event("click", {bubbles: true}));
     assert.match(panel.textContent, /Frominput_1Toconv2d_2/);
+    assert.equal(panel.querySelectorAll("a")[1].href, "https://www.tensorflow.org/guide/keras/functional_api");
     assert.equal(conv.classList.contains("active"), false);
     document.getElementById("btnToggleCode").click();
     assert.equal(document.getElementById("codeFormatBadge").textContent, "PyTorch 2.x");
@@ -78,6 +82,8 @@ test("graph preserves positions, parameter reuse, unknown shapes and XML text", 
     assert.equal(graph.layers[3].parameters.trainable, (3*224*224+1)*10);
     assert.equal(graph.layers[3].parameters.reusedAcrossPositions, 0);
     assert.match(graph.layers[3].documentation, /keras.io.*dense/);
+    assert.equal(graph.layers[0].tensorflowDocumentation, "https://www.tensorflow.org/api_docs/python/tf/keras/Input");
+    assert.equal(graph.layers[3].tensorflowDocumentation, "https://www.tensorflow.org/api_docs/python/tf/keras/layers/Dense");
     assert.equal(graph.layers[4].parameters.trainable, null);
     // Linkedom exposes its serializer on the element.
     globalThis.XMLSerializer = class { serializeToString(el) { return el.toString(); } };

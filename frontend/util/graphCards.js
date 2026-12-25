@@ -1,4 +1,5 @@
 import { LAYER_CATALOG } from "../components/Constants.js";
+import { FRAMEWORK_MAP } from "../constants/FrameworkMap.js";
 import { inferShapes } from "./shapeInference.js";
 
 const kerasPaths = {
@@ -17,6 +18,12 @@ function documentation(type, keras) {
     if (keras) return `https://keras.io/api/layers/${kerasPaths[type]}/`;
     const path = type === "Input" ? "tensors" : `generated/torch.nn.${type}`;
     return `https://docs.pytorch.org/docs/stable/${path}.html`;
+}
+
+function tensorflowDocumentation(type) {
+    const name = FRAMEWORK_MAP.keras_3[type].className;
+    const path = name.replace(/^keras\./, "").replaceAll(".", "/");
+    return `https://www.tensorflow.org/api_docs/python/tf/keras/${path}`;
 }
 
 // Count distinct trainable scalars once, including bias or affine offset.
@@ -56,6 +63,7 @@ export function graphCards({modelName, framework, nodes, edges}) {
             params: {...node.params},
             description: LAYER_CATALOG[node.type].description,
             documentation: documentation(node.type, keras),
+            tensorflowDocumentation: tensorflowDocumentation(node.type),
             inputShape: shape?.inShape ?? null,
             outputShape: shape?.outShape ?? null,
             inferred: shape?.inferred ?? {},
@@ -69,7 +77,8 @@ export function graphCards({modelName, framework, nodes, edges}) {
         to: byId.get(toNodeId).name,
         shape: byId.get(fromNodeId).outputShape,
         description: "Passes the source output tensor to the destination input. The connection has no weights of its own.",
-        documentation: keras ? "https://keras.io/guides/functional_api/" : "https://docs.pytorch.org/docs/stable/notes/modules.html"
+        documentation: keras ? "https://keras.io/guides/functional_api/" : "https://docs.pytorch.org/docs/stable/notes/modules.html",
+        tensorflowDocumentation: "https://www.tensorflow.org/guide/keras/functional_api"
     }));
     return {schemaVersion: 1, modelName, framework: framework.id, layers, connections};
 }
