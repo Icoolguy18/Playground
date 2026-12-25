@@ -34,11 +34,21 @@ Both formats use schema version 1. The root holds `schemaVersion`, `modelName`, 
 | Card | Fields |
 | --- | --- |
 | Layer | `id`, `name`, `type`, `x`, `y`, `params`, `inferred`, `inputShape`, `outputShape`, `parameters`, `description`, `documentation`, `tensorflowDocumentation` |
-| Connection | `fromNodeId`, `toNodeId`, `from`, `to`, `shape`, `description`, `documentation`, `tensorflowDocumentation` |
+| Connection | `fromNodeId`, `toNodeId`, `inputIndex`, `from`, `to`, `shape`, `description`, `documentation`, `tensorflowDocumentation` |
+
+`inputIndex` is a zero-based position at the destination. Each layer has its own sequence. Canvas wires take their positions in connection order. Removing a wire closes the gap and reconnecting it places it last. Earlier version 1 records without this field use their order in the edge list.
 
 Endpoint IDs identify layers. The names in `from` and `to` are for display. Shapes use the canvas channel-first convention without a batch dimension. Unresolved shapes and counts use JSON null. XML uses a `modelGraph` root, typed scalar and array elements marked with `kind`, and repeated `layer`, `connection` or `item` elements.
 
 The `parameters.trainable` count includes biases and affine offsets. `reusedAcrossPositions` counts distinct parameters applied at multiple positions within one sample, such as a convolution kernel and its bias. This is a subset of the trainable count. `sharedAcrossLayers` is zero because each layer owns its parameters. Branching a tensor does not tie weights.
+
+## Graph representation (v0.30)
+
+Code generation and graph cards both start from `buildGraphIR` in `frontend/graph/graphIR.js`. The snapshot copies the model name, node IDs, names, operation types, parameters and ordered connections. The editor owns canvas positions and the caller selects the framework. The exported cards combine these with the snapshot.
+
+Use `inputsOf(graph, nodeId)` to read incoming connections in slot order. Explicit indices survive edge list reordering. Unindexed edges take the next available slot, skipping reserved indices.
+
+`frontend/graph/operations.js` defines input counts. Input accepts zero, the current processing layers accept one, and Add and Concat require at least two. These merge contracts are reserved for future implementation. Snapshots preserve incomplete or invalid connections for validation. A successful graph export does not establish that the generated model can run.
 
 ## Getting started
 
