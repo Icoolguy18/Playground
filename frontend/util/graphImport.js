@@ -1,6 +1,7 @@
 import {FRAMEWORK_REGISTRY, LAYER_CATALOG} from "../components/Constants.js";
 import {ROLE, TYPE, PARAM_TYPES} from "../constants/LayerHelpers.js";
 import {buildGraphIR, inputsOf} from "../graph/graphIR.js";
+import {validIdentifier} from "../graph/identifiers.js";
 import {validateGraph} from "../graph/validateGraph.js";
 
 export const MAX_BYTES = 5 * 1024 * 1024;
@@ -46,9 +47,7 @@ function parseXML(text) {
 
 const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const positive = value => Number.isSafeInteger(value) && value > 0;
-const reserved = new Set(("False None True and as assert async await break class continue def del elif else except finally for from " +
-    "global if import in is lambda nonlocal not or pass raise return try while with yield self nn torch keras layers super forward").split(" "));
-const identifier = value => typeof value === "string" && /^[A-Za-z][A-Za-z0-9_]{0,127}$/.test(value) && !reserved.has(value);
+
 
 function readParams(type, values, path) {
     const specs = LAYER_CATALOG[type].params;
@@ -76,10 +75,10 @@ function readParams(type, values, path) {
 
 // Restore only editable fields. Never import expressions, links or inferred values.
 export function readGraph(text) {
-    check(text.length <= MAX_BYTES, "Graph exceeds 5 MiB.");
+    check(new TextEncoder().encode(text).length <= MAX_BYTES, "Graph exceeds 5 MiB.");
     const file = text.trimStart().startsWith("<") ? parseXML(text) : JSON.parse(text.trimStart());
     check(file?.schemaVersion === 1, "Expected graph schema version 1.");
-    check(identifier(file.modelName), "Use a valid Python identifier for the model name.");
+    check(typeof file.modelName === "string" && file.modelName.length <= 1024, "Expected a model name.");
     check(["pytorch_2", "keras_3"].includes(file.framework), "Unknown target framework.");
     check(Array.isArray(file.layers) && file.layers.length <= 1000, "Expected up to 1000 layers.");
     check(Array.isArray(file.connections) && file.connections.length <= 5000, "Expected up to 5000 connections.");
@@ -89,7 +88,7 @@ export function readGraph(text) {
         check(record(layer), `Invalid ${path}.`);
         const {id, name, type, x, y} = layer;
         check(typeof id === "string" && /^node_[0-9]{1,20}$/.test(id) && !ids.has(id), `${path} has an invalid or duplicate ID.`);
-        check(identifier(name) && !names.has(name), `${path} has an invalid or duplicate name.`);
+        check(validIdentifier(name) && name.length <= 128 && !name.startsWith("_") && !names.has(name), `${path} has an invalid or duplicate name.`);
         check(typeof type === "string" && Object.hasOwn(LAYER_CATALOG, type), `${path} has an unsupported layer type.`);
         check([x, y].every(n => Number.isFinite(n) && Math.abs(n) <= 1e9), `${path} needs finite coordinates.`);
         ids.add(id);

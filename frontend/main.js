@@ -52,7 +52,7 @@ if (modelNameInput) {
     modelState.setModelName(modelNameInput.value.trim());
     modelNameInput.addEventListener("change", (e) => {
         modelState.setModelName(e.target.value.trim());
-        codeDrawer.refreshCode()
+        window.dispatchEvent(new CustomEvent("modelGraphUpdated"));
     })
 }
 

@@ -62,6 +62,17 @@ test("legacy records fill missing indices and incomplete drafts reopen", () => {
     assert.deepEqual(read(file).edges.map(e => e.inputIndex), [0,1,0]);
 });
 
+test("a display name containing spaces survives import but blocks unsafe Python", async () => {
+    const {EMITTERS} = await import("../frontend/emitters/registry.js");
+    const file = sample();
+    file.modelName = "My classifier";
+    const draft = readGraph(graphXML(file));
+    assert.equal(draft.modelName, file.modelName);
+    assert.equal(EMITTERS.pytorch_2.preview(draft).code, null);
+    draft.modelName = "MyClassifier";
+    assert.match(EMITTERS.pytorch_2.generate(draft), /class MyClassifier/);
+});
+
 test("invalid schemas, references, values and XML declarations are rejected", () => {
     for (const change of [
         f => f.schemaVersion++, f => f.framework="onnx", f => f.layers[1].id="node_2",

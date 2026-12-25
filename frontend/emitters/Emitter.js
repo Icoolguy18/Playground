@@ -1,5 +1,6 @@
 import {buildPlan} from "./planBuilder.js";
 import {buildGraphIR} from "../graph/graphIR.js";
+import {validIdentifier} from "../graph/identifiers.js";
 import {validateGraph} from "../graph/validateGraph.js";
 import {FRAMEWORK_MAP} from "../constants/FrameworkMap.js";
 
@@ -15,6 +16,10 @@ export class Emitter {
     prepare(source) {
         const graph = buildGraphIR(source);
         const issues = validateGraph(graph);
+        if (!validIdentifier(graph.modelName)) {
+            issues.push({code: "model-name", severity: "error", nodeIds: [],
+                message: "Rename the model using a valid Python identifier before exporting code."});
+        }
         const inputs = graph.nodes.filter(node => node.type === "Input");
         if (inputs.length > 1) {
             issues.push({code: "multiple-inputs", severity: "error", nodeIds: inputs.map(n => n.id),
