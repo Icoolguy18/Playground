@@ -6,9 +6,12 @@
 
 import {AXIS, PARAM_TYPES, ROLE, TYPE} from "./LayerHelpers.js";
 import {LAYER_CATALOG} from "../components/Constants.js";
+import {sampleAxis} from "../graph/tensorLayout.js";
 
 export const FRAMEWORK_MAP = {
     pytorch_2: {
+        Concat: {className: "torch.cat", invocation: "listFunction", params: {dim: "dim"}},
+        Add: {className: "torch.add", invocation: "binaryReduction", params: {}},
         Input: null,  //todo: [CR] Seems redundant, if we add a checker in the frontend which checks for sanity that we are not introducing incorrect id, we can check for input type as well.
         Flatten: {
             className: "nn.Flatten",
@@ -58,6 +61,8 @@ export const FRAMEWORK_MAP = {
     },
 
     keras_3: {
+        Concat: {className: "layers.Concatenate", invocation: "listLayer", params: {dim: "axis"}},
+        Add: {className: "layers.Add", invocation: "listLayer", params: {}},
         Input: {
             className: "keras.Input",
             params: { shape: "shape" }
@@ -110,18 +115,26 @@ export const FRAMEWORK_MAP = {
     }
 };
 
-export const LAYOUT_AXES = {
-    channels_first: { [AXIS.BATCH]: 0, [AXIS.CHANNEL]: 1, [AXIS.FEATURE]: 1, [AXIS.HEIGHT]: 2, [AXIS.WIDTH]: 3,},
-    channels_last: { [AXIS.BATCH]: 0, [AXIS.HEIGHT]: 1, [AXIS.WIDTH]: 2, [AXIS.CHANNEL]: -1, [AXIS.FEATURE]: -1,},
-};
+// Runtime tensors include batch at index zero. Negative indexing keeps the
+// last axis independent of rank for channels-last and feature projections.
+export function runtimeAxis(dim, sampleRank, layout) {
+    if (dim === AXIS.BATCH) return 0;
+    const index = sampleAxis(dim, sampleRank, layout);
+    if (index === null) throw new Error(`No ${dim} axis for sample rank ${sampleRank}`);
+    if (index === sampleRank - 1 && (layout === "channels_last" || (dim === AXIS.FEATURE && sampleRank > 1))) {
+        return -1;
+    }
+    return index + 1;
+}
 
-export function translateLayer(layerType, params, framework) {
+export function translateLayer(layerType, params, framework, sampleRank = 1) {
     const layerMap = FRAMEWORK_MAP[framework.id][layerType];
     if (!layerMap) return null;
 
     const kwargs = [];
-    for (const [name, spec] of Object.entries(LAYER_CATALOG[layerType].params)) {
-        const value = params[name]
+    const definition = LAYER_CATALOG[layerType];
+    for (const [name, spec] of Object.entries(definition.params)) {
+        const value = params[name] ?? (spec.role === ROLE.REQUIRED ? spec.default : undefined);
         const mappedName = layerMap.params[name]
 
         if (value == null) continue;
@@ -134,10 +147,13 @@ export function translateLayer(layerType, params, framework) {
 
         if (name === "activation" && value === "none") continue;
         const text = spec.type === TYPE.AXIS ?
-            String(LAYOUT_AXES[framework.layout][value]) : PARAM_TYPES[spec.type].format(value);
+            String(runtimeAxis(value, sampleRank, framework.layout)) :
+            PARAM_TYPES[spec.type].format(value);
 
         kwargs.push([mappedName, text]);
     }
 
-    return { className: layerMap.className, kwargs };
+    const translated = {className: layerMap.className, kwargs};
+    if (layerMap.invocation) translated.invocation = layerMap.invocation;
+    return translated;
 }

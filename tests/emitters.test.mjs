@@ -9,6 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { EMITTERS } from '../frontend/emitters/registry.js';
 import { Emitter } from '../frontend/emitters/Emitter.js';
+import { mergeGraph } from './test_constants/mergeGraphs.mjs';
 import { FRAMEWORK_REGISTRY } from '../frontend/components/Constants.js';
 import { AXIS } from '../frontend/constants/LayerHelpers.js';
 
@@ -17,6 +18,53 @@ const UPDATE = process.env.UPDATE_GOLDEN === '1';
 
 const node = (id, type, name, params = {}) => ({ id, type, name, params });
 const chain = (...ids) => ids.slice(1).map((toNodeId, i) => ({ fromNodeId: ids[i], toNodeId }));
+
+test('Keras constructs list layers and preserves the same slot order', () => {
+    const code = EMITTERS.keras_3.generate(mergeGraph());
+    assert.ok(code.includes('residual = layers.Add()([positive, x, masked])'));
+    assert.ok(code.includes('joined = layers.Concatenate(axis=-1)([residual, x])'));
+    assert.ok(code.includes('inputs=x, outputs=joined'));
+    assert.match(EMITTERS.keras_3.generate(mergeGraph([3,5,7], 'width')), /axis=2/);
+});
+
+test('PyTorch emits ordered function calls inside forward only', () => {
+    const code = EMITTERS.pytorch_2.generate(mergeGraph());
+    assert.ok(code.includes('residual = torch.add(torch.add(positive, x), masked)'));
+    assert.ok(code.includes('joined = torch.cat([residual, x], dim=1)'));
+    assert.ok(code.includes('return joined'));
+    assert.doesNotMatch(code.split('def forward')[0], /torch\.(cat|add)/);
+    assert.match(EMITTERS.pytorch_2.generate(mergeGraph([3,5,7], 'width')), /dim=3/);
+});
+
+test('the inferred layout feeds input construction and downstream layer parameters', () => {
+    const graph = {
+        modelName: 'Projection',
+        nodes: [node('x','Input','image',{shape:[3,12,20]}),
+            node('y','Linear','projection',{out_features:10}),
+            node('s','Softmax','probabilities',{dim:'feature'})],
+        edges: chain('x','y','s')
+    };
+    assert.match(EMITTERS.keras_3.generate(graph), /shape=\(12, 20, 3\)/);
+    const torch = EMITTERS.pytorch_2.generate(graph);
+    assert.match(torch, /in_features=20/);
+    assert.match(torch, /Softmax\(dim=-1\)/);
+    graph.nodes[0].params.shape = [7,20];
+    assert.match(EMITTERS.keras_3.generate(graph), /shape=\(7, 20\)/);
+});
+
+test('shape errors identify the failing layer and block downstream code', () => {
+    const graph = {
+        modelName: 'Invalid',
+        nodes: [node('x','Input','input',{shape:[3,4,4]}),
+            node('p','MaxPool2d','pool',{kernel_size:5}), node('f','Flatten','flat')],
+        edges: chain('x','p','f')
+    };
+    for (const emitter of Object.values(EMITTERS)) {
+        const result = emitter.preview(graph);
+        assert.equal(result.code, null);
+        assert.deepEqual(result.issues.map(issue => issue.nodeIds), [['p']]);
+    }
+});
 
 const MODELS = {
     // Conv stack: exercises in_channels/in_features inference, stride defaults,

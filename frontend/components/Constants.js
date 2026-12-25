@@ -34,6 +34,23 @@ export const FRAMEWORK_REGISTRY = {
 //         INFERRED = no input box; filled by shape inference from the previous layer
 const ACTIVATION_OPTIONS = ["none", "relu", "sigmoid", "tanh", "softmax"];
 
+const MERGE_LAYERS = {
+    Concat: {
+        code: "CAT", group: "Merge layers", kind: "merge", badgeClass: "badge-merge",
+        description: "Join two or more tensors in wire order along the selected dimension.",
+        params: {
+            dim: {type: TYPE.AXIS, role: ROLE.REQUIRED, default: AXIS.FEATURE,
+                options: [AXIS.FEATURE, AXIS.CHANNEL, AXIS.HEIGHT, AXIS.WIDTH],
+                description: "Feature selects the last dimension. Channel follows the image layout."}
+        }
+    },
+    Add: {
+        code: "ADD", group: "Merge layers", kind: "merge", badgeClass: "badge-merge",
+        description: "Sum two or more tensors element by element. All shapes must match.",
+        params: {}
+    }
+};
+
 export const LAYER_CATALOG = {
     Input: {
         code: "IN",
@@ -127,6 +144,7 @@ export const LAYER_CATALOG = {
         params: {}
     },
 
+    ...MERGE_LAYERS,
     Softmax: {
         code: "SM",
         group: "Activations",

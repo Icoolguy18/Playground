@@ -1,91 +1,79 @@
-import {TopologicalSort} from "./graphHelpers.js";
+import { TopologicalSort } from "./graphHelpers.js";
+import { inputShape, sampleAxis, validShape } from "../graph/tensorLayout.js";
+import { inputsOf } from "../graph/graphIR.js";
+import { INPUT_COUNTS } from "../graph/operations.js";
 
-export const SHAPE_RULES = {
-    Input: (inShape, params)  => ({
-        outShape: [...params.shape],
-        inferred: {}
-    }),
-    Flatten: (inShape) => ({
-        outShape: [inShape.reduce((a, b) => a * b, 1)],
-        inferred: {}
-    }),
-    ReLU: (inShape) => ({
-        outShape: [...inShape],
-        inferred: {}
-    }),
-    Conv2d: (inShape, params) => {
-        if (inShape.length !== 3) return { outShape: null, inferred: {}};
-        const [C, H, W] = inShape;
-        const stride = params.stride ?? 1;
-        const outH = Math.floor((H - params.kernel_size) / stride) + 1;
-        const outW = Math.floor((W - params.kernel_size) / stride) + 1;
-
-        if (outH < 1 || outW < 1) return { outShape: null, inferred: {} };
-        return {
-            outShape: [params.out_channels, outH, outW],
-            inferred: { in_channels : C }
-    }},
-    MaxPool2d: (inShape, params) => {
-        if (inShape.length !== 3) return { outShape: null, inferred: {}};
-        const [C, H, W] = inShape;
-        const stride = params.stride ?? params.kernel_size;
-        const outH = Math.floor((H - params.kernel_size) / stride) + 1;
-        const outW = Math.floor((W - params.kernel_size) / stride) + 1;
-        if (outH < 1 || outW < 1) return { outShape: null, inferred: {} };
-        return {
-            outShape: [C, outH, outW],
-            inferred: {}
-        }
-    },
-    Linear: (inShape, params) => {
-        const in_features = inShape[inShape.length - 1];
-
-        return {
-            outShape: [...inShape.slice(0, - 1), params.out_features],
-            inferred: { in_features }
-        }
-    },
-    BatchNorm2d: (inShape) => {
-        if (inShape.length !== 3) return { outShape: null, inferred: {} };
-        const [C] = inShape;
-        return {
-            outShape: [...inShape],
-            inferred: { num_features: C}
-        }
-    },
-    Dropout: (inShape) => ({
-        outShape: [...inShape],
-        inferred: {}
-    }),
-    Softmax: (inShape) => ({
-        outShape: [...inShape],
-        inferred: {}
-    })
+function result(outShape, inferred = {}) {
+    return validShape(outShape) ? {outShape, inferred} : {outShape: null, inferred: {}};
 }
 
-export function inferShapes(nodes, edges) {
-    const results = new Map();
-    const sortedNodes = TopologicalSort(nodes, edges);
-
-    for (const node of sortedNodes) {
-        // todo: Recommended to keep it single node input output format for
-        //  easier graphing and inferred properties
-        const inEdges = edges.filter(e => e.toNodeId === node.id);
-
-        // Topological order guarantees the source is already in `results`.
-        let inShape = null;
-        if (node.type !== "Input" && inEdges.length === 1) {
-            inShape = results.get(inEdges[0].fromNodeId)?.outShape ?? null;
-        }
-
-        // Input always runs its rule; every other layer needs a known input shape.
-        const canRun = node.type === "Input" || inShape !== null;
-        const { outShape, inferred } = canRun
-            ? SHAPE_RULES[node.type](inShape, node.params)
-            : { outShape: null, inferred: {} };
-
-        results.set(node.id, { inShape, outShape, inferred });
+function spatial(shape, params, layout, pooling) {
+    const {kernel_size: kernel, out_channels: channels} = params;
+    const stride = params.stride ?? (pooling ? kernel : 1);
+    if (shape.length !== 3 || !validShape([kernel, stride])) return result(null);
+    const output = [...shape];
+    for (const axis of ["height", "width"]) {
+        const i = sampleAxis(axis, shape.length, layout);
+        output[i] = Math.floor((shape[i] - kernel) / stride) + 1;
     }
+    if (pooling) return result(output);
+    const c = sampleAxis("channel", shape.length, layout);
+    output[c] = channels;
+    return result(output, {in_channels: shape[c]});
+}
 
+export const SHAPE_RULES = {
+    Add: shapes => mergeShapes("Add", shapes),
+    Concat: (shapes, params, layout) => mergeShapes("Concat", shapes, params.dim ?? "feature", layout),
+    Input: (_, params, layout) => result(inputShape(params.shape, layout)),
+    Flatten: shape => result([shape.reduce((a, b) => a * b, 1)]),
+    ReLU: shape => result([...shape]),
+    Dropout: shape => result([...shape]),
+    Softmax: (shape, params, layout) => {
+        const dim = params.dim ?? "feature";
+        if (dim !== "batch" && sampleAxis(dim, shape.length, layout) === null) return result(null);
+        return result([...shape]);
+    },
+    Conv2d: (shape, params, layout) => spatial(shape, params, layout, false),
+    MaxPool2d: (shape, params, layout) => spatial(shape, params, layout, true),
+    Linear: (shape, params) => result([...shape.slice(0, -1), params.out_features], {
+        in_features: shape.at(-1)
+    }),
+    BatchNorm2d: (shape, _, layout) => {
+        const c = sampleAxis("channel", shape.length, layout);
+        return c === null ? result(null) : result([...shape], {num_features: shape[c]});
+    }
+};
+
+// Residual addition requires equal shapes. Concatenation may vary only along
+// the selected axis. Implicit broadcasting would differ between backends.
+function mergeShapes(type, shapes, dim, layout) {
+    if (shapes.length < INPUT_COUNTS[type].min || shapes.some(shape => !validShape(shape))) return result(null);
+    const first = shapes[0];
+    const axis = type === "Concat" ? sampleAxis(dim, first.length, layout) : -1;
+    if (axis === null) return result(null);
+    const compatible = shapes.every(shape => shape.length === first.length &&
+        shape.every((size, i) => i === axis || size === first[i]));
+    if (!compatible) return result(null);
+    const output = [...first];
+    if (axis !== -1) output[axis] = shapes.reduce((sum, shape) => sum + shape[axis], 0);
+    return result(output);
+}
+
+export function inferShapes(nodes, edges, layout = "channels_first") {
+    const results = new Map();
+    for (const node of TopologicalSort(nodes, edges)) {
+        const incoming = inputsOf({edges}, node.id);
+        const inShapes = incoming.map(edge => results.get(edge.fromNodeId)?.outShape ?? null);
+        const rule = SHAPE_RULES[node.type];
+        if (INPUT_COUNTS[node.type]?.max === null) {
+            results.set(node.id, {inShape: null, inShapes, ...rule(inShapes, node.params, layout)});
+            continue;
+        }
+        const inShape = node.type !== "Input" && inShapes.length === 1 ? inShapes[0] : null;
+        const output = rule && (node.type === "Input" || inShape)
+            ? rule(inShape, node.params, layout) : result(null);
+        results.set(node.id, {inShape, ...output});
+    }
     return results;
 }

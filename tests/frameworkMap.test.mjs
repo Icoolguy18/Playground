@@ -1,11 +1,30 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { FRAMEWORK_MAP, translateLayer } from '../frontend/constants/FrameworkMap.js';
+import { FRAMEWORK_MAP, translateLayer, runtimeAxis } from '../frontend/constants/FrameworkMap.js';
 import { FRAMEWORK_REGISTRY, LAYER_CATALOG } from '../frontend/components/Constants.js';
 
 const torch = FRAMEWORK_REGISTRY.pytorch_2;
 const keras = FRAMEWORK_REGISTRY.keras_3;
+
+test('merge contracts distinguish function, reduction and layer calls', () => {
+    assert.deepEqual(translateLayer('Concat', {dim:'channel'}, torch, 3), {
+        className:'torch.cat', invocation:'listFunction', kwargs:[['dim','1']]
+    });
+    assert.deepEqual(translateLayer('Concat', {dim:'channel'}, keras, 3), {
+        className:'layers.Concatenate', invocation:'listLayer', kwargs:[['axis','-1']]
+    });
+    assert.equal(translateLayer('Add', {}, torch).invocation, 'binaryReduction');
+    assert.equal(translateLayer('Add', {}, keras).invocation, 'listLayer');
+    assert.deepEqual(translateLayer('Concat', {}, torch).kwargs, [['dim','1']]);
+});
+
+test('runtime axes include batch and agree with the image layout', () => {
+    const axes = ['batch', 'channel', 'height', 'width', 'feature'];
+    assert.deepEqual(axes.map(dim => runtimeAxis(dim, 3, torch.layout)), [0, 1, 2, 3, -1]);
+    assert.deepEqual(axes.map(dim => runtimeAxis(dim, 3, keras.layout)), [0, -1, 1, 2, -1]);
+    assert.throws(() => runtimeAxis('height', 1, torch.layout), /No height axis/);
+});
 
 test('Conv2d -> Keras renames params and drops inferred and default ones', () => {
     const result = translateLayer('Conv2d', {

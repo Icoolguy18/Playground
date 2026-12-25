@@ -83,6 +83,11 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     --group-tint: #d0cdd8;
 }
 
+.layer-card[data-kind="merge"], .badge-merge {
+    --group-ink: #365960;
+    --group-tint: #bfd0cd;
+}
+.badge-merge { background: var(--group-tint); color: var(--group-ink); }
 .layer-card[data-kind="activation"] {
     --group-ink: #814e59;
     --group-tint: #dec6c5;
@@ -168,13 +173,20 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     display: flex; flex-direction: column; width: clamp(310px, 29vw, 480px);
     background: var(--surface); border-left: 1px solid var(--wire);
 }
-.pane-tabs { display: flex; align-items: center; padding: 6px 10px 0; gap: 6px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.pane-tabs { display: flex; flex-wrap: wrap; align-items: center; padding: 6px 10px 0; gap: 4px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#validation { overflow: auto; padding: 18px; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+#validation h2 { font-size: 16px; margin-bottom: 12px; }
+#validation article { border-top: 1px solid var(--line); padding: 12px 0; }
+#validation strong { color: var(--accent); }
+.graph-node.graph-issue { outline: 2px dashed #973c2c; outline-offset: 3px; }
+.connection.graph-issue .connection-path { stroke: #973c2c; stroke-width: 3; stroke-dasharray: 6 3; }
 .pane-tabs > div { display: flex; align-items: center; border-bottom: 2px solid transparent; }
 .pane-tabs > div:has([aria-pressed="true"]) { background: var(--surface); border-color: var(--accent); }
 .pane-tabs [aria-controls] { background: transparent; border: none; font-size: 12px; padding: 10px 6px 10px 12px; font-weight: 600; }
 .pane-tabs div .tool-btn { width: 26px; height: 26px; font-size: 14px; }
 #closePane { margin: 0 0 6px auto; }
 #inspector { overflow: auto; padding: 18px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.code-editor-area .blocked { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--accent); }
 #inspector small, #inspector a { color: var(--accent); font-weight: 600; }
 #inspector h2 { font-size: 16px; margin: 3px 0; }
 #inspector p { margin: 8px 0; color: var(--muted); }
