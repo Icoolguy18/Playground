@@ -8,11 +8,20 @@ const TORCH_ACTIVATIONS = {
 }
 
 export class PyTorchEmitter extends Emitter {
+    mergeCalls = {
+        listFunction: step => `${step.className}([${step.inputVars.join(", ")}], ${this.formatKwargs(step.kwargs)})`,
+        binaryReduction: step => step.inputVars.reduce((a, b) => `${step.className}(${a}, ${b})`)
+    };
+
     render(plan, graph) {
         const {steps, inputs: [inputArg], outputs: [output]} = plan;
         const initLines = [];
         const forwardLines = [];
         for (const step of steps) {
+            if (step.invocation) {
+                forwardLines.push(`${step.varName} = ${this.mergeCalls[step.invocation](step)}`);
+                continue;
+            }
             initLines.push(`self.${step.varName} = ${step.className}(${this.formatKwargs(step.kwargs)})`);
             forwardLines.push(`${step.varName} = self.${step.varName}(${step.inputVars[0]})`);
             if (step.activation) {

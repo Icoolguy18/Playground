@@ -9,6 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { EMITTERS } from '../frontend/emitters/registry.js';
 import { Emitter } from '../frontend/emitters/Emitter.js';
+import { mergeGraph } from './test_constants/mergeGraphs.mjs';
 import { FRAMEWORK_REGISTRY } from '../frontend/components/Constants.js';
 import { AXIS } from '../frontend/constants/LayerHelpers.js';
 
@@ -17,6 +18,15 @@ const UPDATE = process.env.UPDATE_GOLDEN === '1';
 
 const node = (id, type, name, params = {}) => ({ id, type, name, params });
 const chain = (...ids) => ids.slice(1).map((toNodeId, i) => ({ fromNodeId: ids[i], toNodeId }));
+
+test('PyTorch emits ordered function calls inside forward only', () => {
+    const code = EMITTERS.pytorch_2.generate(mergeGraph());
+    assert.ok(code.includes('residual = torch.add(torch.add(positive, x), masked)'));
+    assert.ok(code.includes('joined = torch.cat([residual, x], dim=1)'));
+    assert.ok(code.includes('return joined'));
+    assert.doesNotMatch(code.split('def forward')[0], /torch\.(cat|add)/);
+    assert.match(EMITTERS.pytorch_2.generate(mergeGraph([3,5,7], 'width')), /dim=3/);
+});
 
 test('the inferred layout feeds input construction and downstream layer parameters', () => {
     const graph = {

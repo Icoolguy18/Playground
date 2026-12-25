@@ -24,9 +24,8 @@ test("both emitters stop before rendering an invalid join or dropping an output"
     for (const emitter of Object.values(EMITTERS)) {
         assert.throws(() => emitter.generate(broken), /linear_7 expects 1 input but receives 2/);
         assert.equal(emitter.preview(split).code, null);
-        const merge = emitter.preview(graph(residual, links));
-        assert.equal(merge.code, null);
-        assert.equal(merge.issues[0].code, "unsupported");
+        const missingShape = emitter.preview(graph(residual, links));
+        assert.equal(missingShape.code, null);
     }
 });
 
