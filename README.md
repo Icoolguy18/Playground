@@ -34,6 +34,12 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173). The root redirects to `frontend/pl
 5. Open **View code**. Switch targets to compare the generated definitions. Resolve any reported issues, then copy the code or download `<ModelName>.py`.
 6. Use **Export graph** to download JSON or XML before leaving the page. Reloading clears the workspace. Use **Import graph** to reopen a saved architecture.
 
+### Find a layer
+
+Open a category to see its layer cards. The number beside each category counts matching layers. **Input & reshaping** starts open. Search reveals matches across categories and clearing the text restores the groups you had open.
+
+Use **All layers**, **Both frameworks**, **Supports PyTorch** or **Supports Keras** to narrow the palette. This filter leaves the model's target framework unchanged. Target-specific layers are labelled on their cards.
+
 ### Original components
 
 | Group | Operations |
