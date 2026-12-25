@@ -119,7 +119,7 @@ export const LAYER_CATALOG = {
         badgeClass: "badge-linear",
         description: "Randomly zero activations during training.",
         params: {
-            p: { type: TYPE.FLOAT, role: ROLE.REQUIRED, default: 0.2,
+            p: { type: TYPE.FLOAT, role: ROLE.REQUIRED, min: 0, max: 1, default: 0.2,
                 description: "exclusion probability (contrary to srivastava et. al., 2014 where q = inclusion probability)" },
         }
     },
