@@ -1,5 +1,6 @@
 import {inferShapes} from "../util/shapeInference.js";
 import {translateLayer} from "../constants/FrameworkMap.js";
+import {inputsOf} from "../graph/graphIR.js";
 
 // Builds a framework-specific, ready-to-format plan from the graph.
 // Steps come in topological order (inferShapes returns its Map in that order).
@@ -25,7 +26,7 @@ export function buildPlan(graph, framework) {
         const varName = node.name;
         varNames.set(node.id, varName);
 
-        const inEdges = graph.edges.filter(e => e.toNodeId === node.id);
+        const inEdges = inputsOf(graph, node.id);
         const inputVar = inEdges.length === 1 ? varNames.get(inEdges[0].fromNodeId) : null;
 
         if (inEdges.length > 1) {

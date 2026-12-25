@@ -8,6 +8,7 @@ import test from 'node:test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { EMITTERS } from '../frontend/emitters/registry.js';
+import { Emitter } from '../frontend/emitters/Emitter.js';
 import { FRAMEWORK_REGISTRY } from '../frontend/components/Constants.js';
 import { AXIS } from '../frontend/constants/LayerHelpers.js';
 
@@ -45,6 +46,21 @@ const MODELS = {
         edges: chain('in', 'fc1', 'drop', 'fc2', 'sm'),
     },
 };
+
+test('renderers receive canonical inputs without editor or framework metadata', () => {
+    const emitter = new Emitter(FRAMEWORK_REGISTRY.keras_3);
+    emitter.render = (_, graph) => {
+        assert.ok(!('framework' in graph));
+        assert.ok(!('x' in graph.nodes[0]));
+        assert.deepEqual(graph.nodes[0].params.shape, [3, 32, 32]);
+        assert.ok(graph.edges.every(edge => edge.inputIndex === 0));
+        return 'rendered';
+    };
+    const nodes = MODELS.small_cnn.nodes.map(node => ({...node, x: 30}));
+    const source = {...MODELS.small_cnn, nodes, framework: emitter.framework};
+    assert.equal(emitter.generate(source), 'rendered');
+    assert.equal(source.edges[0].inputIndex, undefined);
+});
 
 for (const [modelId, model] of Object.entries(MODELS)) {
     for (const frameworkId of Object.keys(EMITTERS)) {

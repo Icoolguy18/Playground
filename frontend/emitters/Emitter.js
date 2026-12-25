@@ -1,9 +1,11 @@
 import {buildPlan} from "./planBuilder.js";
+import {buildGraphIR} from "../graph/graphIR.js";
 
 export class Emitter {
     constructor(framework) { this.framework = framework; }
 
-    generate(graph) {
+    generate(source) {
+        const graph = buildGraphIR(source);
         const plan = buildPlan(graph, this.framework);
         const body = this.render(plan, graph); // render may add warnings, so run it first
         const warnings = plan.warnings.map(w => `# Warning: ${w}`);
