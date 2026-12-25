@@ -1,3 +1,4 @@
+import {additionalLayers} from "../constants/AdditionalLayers.js";
 import { ROLE, TYPE, AXIS } from '../constants/LayerHelpers.js';
 export const FRAMEWORK_REGISTRY = {
     pytorch_2: {
@@ -100,7 +101,7 @@ export const LAYER_CATALOG = {
     },
 
     Linear: {
-        code: "FC",
+        code: "FC", aliases: "Dense",
         group: "Feature layers",
         kind: "layer",
         badgeClass: "badge-linear",
@@ -145,6 +146,7 @@ export const LAYER_CATALOG = {
     },
 
     ...MERGE_LAYERS,
+    ...additionalLayers,
     Softmax: {
         code: "SM",
         group: "Activations",
