@@ -168,7 +168,13 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     display: flex; flex-direction: column; width: clamp(310px, 29vw, 480px);
     background: var(--surface); border-left: 1px solid var(--wire);
 }
-.pane-tabs { display: flex; align-items: center; padding: 6px 10px 0; gap: 6px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.pane-tabs { display: flex; flex-wrap: wrap; align-items: center; padding: 6px 10px 0; gap: 4px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#validation { overflow: auto; padding: 18px; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+#validation h2 { font-size: 16px; margin-bottom: 12px; }
+#validation article { border-top: 1px solid var(--line); padding: 12px 0; }
+#validation strong { color: var(--accent); }
+.graph-node.graph-issue { outline: 2px dashed #973c2c; outline-offset: 3px; }
+.connection.graph-issue .connection-path { stroke: #973c2c; stroke-width: 3; stroke-dasharray: 6 3; }
 .pane-tabs > div { display: flex; align-items: center; border-bottom: 2px solid transparent; }
 .pane-tabs > div:has([aria-pressed="true"]) { background: var(--surface); border-color: var(--accent); }
 .pane-tabs [aria-controls] { background: transparent; border: none; font-size: 12px; padding: 10px 6px 10px 12px; font-weight: 600; }

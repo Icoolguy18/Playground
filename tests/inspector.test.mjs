@@ -19,6 +19,33 @@ function connect(from, to) {
     connectionManager.completeConnection(to.querySelector(".socket-input"));
 }
 
+test("Validation highlights a bad join, keeps graph exports enabled and updates on repair", () => {
+    clearWorkspace();
+    ["Input", "Flatten", "Linear"].forEach((type, i) => spawnNode(type, 10, i * 160));
+    const [input, flat, linear] = document.querySelectorAll(".graph-node");
+    connect(input, flat);
+    connect(flat, linear);
+    connect(input, linear);
+    document.getElementById("btnValidate").click();
+    const panel = document.getElementById("validation");
+    assert.equal(panel.hidden, false);
+    assert.match(panel.textContent, /linear_3 expects 1 input but receives 2/);
+    assert.ok(linear.classList.contains("graph-issue"));
+    assert.equal(document.querySelectorAll(".connection.graph-issue").length, 2);
+    assert.equal(document.querySelectorAll(".graph-export button:disabled").length, 0);
+    document.getElementById("btnToggleCode").click();
+    assert.equal(document.querySelectorAll(".graph-issue").length, 0);
+    assert.equal(document.getElementById("exportBtn").disabled, true);
+    document.querySelector('.pane-tabs [aria-controls="validation"]').click();
+    connectionManager.removeConnection(connectionManager.connections.at(-1));
+    assert.match(panel.textContent, /Graph checks passed/);
+    assert.equal(document.querySelectorAll(".graph-issue").length, 0);
+    document.getElementById("btnToggleCode").click();
+    assert.equal(document.getElementById("exportBtn").disabled, false);
+    document.getElementById("closePane").click();
+    clearWorkspace();
+});
+
 test("inspector updates when wired, selects an edge and closes on removal", () => {
     spawnNode("Input", 10, 20);
     spawnNode("Conv2d", 300, 30);

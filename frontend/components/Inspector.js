@@ -1,4 +1,5 @@
 import { codeDrawer } from "./CodeDrawer.js";
+import { EMITTERS } from "../emitters/registry.js";
 import { modelState } from "./ModelState.js";
 import { connectionManager } from "./nodes/ConnectionManager.js";
 import { graphCards, graphXML } from "../util/graphCards.js";
@@ -60,6 +61,38 @@ function renderCard(body, card, framework) {
     );
 }
 
+function refreshValidation() {
+    const panel = document.getElementById("validation");
+    const viewport = document.getElementById("graphViewport");
+    for (const el of document.querySelectorAll(".graph-issue")) el.classList.remove("graph-issue");
+    if (panel.hidden) return;
+
+    const graph = modelState.getGraph();
+    const {plan, issues} = EMITTERS[graph.framework.id].prepare(graph);
+    panel.replaceChildren(element("h2", plan ? "Graph checks passed" : "Python export unavailable"));
+    if (!issues.length) {
+        panel.append(element("p", "The graph passes structural checks. Tensor shapes still depend on the selected framework."));
+    }
+    for (const issue of issues) {
+        const item = element("article", "");
+        item.append(element("strong", issue.severity === "warning" ? "Warning" : "Error"),
+            element("p", issue.message));
+        panel.append(item);
+        for (const id of issue.nodeIds) {
+            const node = document.getElementById(id);
+            if (node && viewport.contains(node)) node.classList.add("graph-issue");
+        }
+        for (const wire of connectionManager.connections) {
+            if (issue.code === "input-count" || issue.code === "input-slot") {
+                if (issue.nodeIds.includes(wire.toNode.id)) wire.groupEl.classList.add("graph-issue");
+            } else if (issue.code === "cycle" && issue.nodeIds.includes(wire.fromNode.id)
+                && issue.nodeIds.includes(wire.toNode.id)) {
+                wire.groupEl.classList.add("graph-issue");
+            }
+        }
+    }
+}
+
 function initPane() {
     const pane = document.getElementById("detailsPane");
     const tabs = [...pane.querySelectorAll("button[aria-controls]")];
@@ -75,6 +108,7 @@ function initPane() {
             panel.hidden = !active;
         }
         if (id === "codeDrawer") codeDrawer.refreshCode();
+        refreshValidation();
     }
 
     function close(id) {
@@ -91,6 +125,9 @@ function initPane() {
         tab.nextElementSibling.addEventListener("click", () => close(content(tab).id));
     }
     document.getElementById("btnToggleCode").addEventListener("click", () => show("codeDrawer"));
+    document.getElementById("btnValidate").addEventListener("click", () => show("validation"));
+    window.addEventListener("modelGraphUpdated", refreshValidation);
+    document.getElementById("frameworkSelector").addEventListener("change", refreshValidation);
     document.getElementById("closePane").addEventListener("click", () => show(null));
     document.addEventListener("keydown", event => {
         if (event.key === "Escape") show(null);

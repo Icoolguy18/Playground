@@ -12,7 +12,7 @@ export class Emitter {
         return code;
     }
 
-    preview(source) {
+    prepare(source) {
         const graph = buildGraphIR(source);
         const issues = validateGraph(graph);
         const inputs = graph.nodes.filter(node => node.type === "Input");
@@ -20,24 +20,30 @@ export class Emitter {
             issues.push({code: "multiple-inputs", severity: "error", nodeIds: inputs.map(n => n.id),
                 message: "Python export currently supports one Input layer."});
         }
+        // A multi-output graph can be valid, but these emitters would discard branches.
+        if (issues.some(i => i.severity === "error" || i.code === "multiple-outputs")) {
+            return {plan: null, issues};
+        }
         for (const node of graph.nodes) {
-            if (node.type !== "Input" && !FRAMEWORK_MAP[this.framework.id]?.[node.type] &&
-                !issues.some(issue => issue.code === "operation" && issue.nodeIds.includes(node.id))) {
+            if (node.type !== "Input" && !FRAMEWORK_MAP[this.framework.id]?.[node.type]) {
                 issues.push({code: "unsupported", severity: "error", nodeIds: [node.id],
                     message: `${this.framework.name} export does not yet support ${node.type}.`});
             }
         }
-        // A multi-output graph can be valid, but these emitters would discard branches.
-        if (issues.some(i => i.severity === "error" || i.code === "multiple-outputs")) {
-            return {code: null, issues};
-        }
+        if (issues.some(i => i.severity === "error")) return {plan: null, issues};
         const plan = buildPlan(graph, this.framework);
         if (plan.warnings.length) {
             for (const message of plan.warnings) {
                 issues.push({code: "unresolved-shape", severity: "error", message, nodeIds: []});
             }
-            return {code: null, issues};
+            return {plan: null, issues};
         }
+        return {graph, plan, issues};
+    }
+
+    preview(source) {
+        const {graph, plan, issues} = this.prepare(source);
+        if (!plan) return {code: null, issues};
         const body = this.render(plan, graph); // render may add warnings, so run it first
         const warnings = plan.warnings.map(w => `# Warning: ${w}`);
         return {code: [...warnings, body].join("\n"), issues};

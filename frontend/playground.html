@@ -96,6 +96,7 @@
             <div class="workspace-heading">
                 <h1>Architecture workspace</h1>
                 <span class="brand-badge" id="modelLayerCount" aria-live="polite">0 Layers</span>
+                <button class="btn-moon" id="btnValidate" aria-controls="validation">Validate graph</button>
                 <div class="canvas-toolbar" role="group" aria-label="Canvas controls">
                     <button class="tool-btn" id="btnZoomOut" title="Zoom out" aria-label="Zoom out">&minus;</button>
                     <output id="zoomLevel" aria-label="Zoom level">100%</output>
@@ -147,11 +148,16 @@
                     <button aria-controls="codeDrawer">Code</button>
                     <button class="tool-btn" aria-label="Close Code tab">&times;</button>
                 </div>
+                <div hidden>
+                    <button aria-controls="validation">Validation</button>
+                    <button class="tool-btn" aria-label="Close Validation tab">&times;</button>
+                </div>
                 <button id="closePane" class="tool-btn" title="Close pane (Esc)" aria-label="Close pane">&times;</button>
             </div>
             <section id="inspector" aria-label="Component details" hidden>
                 <div aria-live="polite"></div>
             </section>
+            <section id="validation" aria-label="Graph validation" aria-live="polite" hidden></section>
             <section id="codeDrawer" class="code-drawer" aria-label="Generated model code" hidden>
                 <div class="code-drawer-header">Model Code <span class="brand-badge" id="codeFormatBadge"></span></div>
                 <pre class="code-editor-area" id="codeOutput"><code># Generated code will appear here</code></pre>
