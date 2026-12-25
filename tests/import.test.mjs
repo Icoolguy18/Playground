@@ -34,6 +34,27 @@ test("typed XML and JSON preserve explicit slots and discard stale metadata", ()
     assert.deepEqual(readGraph(graphXML(cards)), source);
 });
 
+test("the nine-node image classifier retains feature order and counts across targets", () => {
+    const types = ["Concat", "Input", "Flatten", "Conv2d", "Conv2d", "Conv2d", "Flatten", "Linear", "Softmax"];
+    const file = graphCards({
+        modelName: "testModelAdddAndConcat", framework: FRAMEWORK_REGISTRY.keras_3,
+        nodes: types.map((type, i) => ({
+            id: "node_" + (i+2), name: type.toLowerCase() + "_" + (i+2),
+            type, params: structuredClone(DEFAULT_PARAMS[type]), x:i, y:i
+        })),
+        edges: [[3,5],[3,6],[5,4],[6,7],[7,8],[4,2],[8,2],[2,9],[9,10]]
+            .map(([a,b]) => ({fromNodeId:"node_"+a, toNodeId:"node_"+b}))
+    });
+    file.connections.reverse();
+    const source = readGraph(graphXML(graphCards(read(file))));
+    for (const framework of [FRAMEWORK_REGISTRY.pytorch_2, FRAMEWORK_REGISTRY.keras_3]) {
+        const cards = graphCards({...source, framework});
+        assert.deepEqual(cards.layers[0].inputShapes, [[1577088],[1548800]]);
+        assert.deepEqual(cards.layers.at(-1).outputShape, [10]);
+        assert.equal(cards.layers.reduce((sum, layer) => sum + layer.parameters.trainable, 0), 31269930);
+    }
+});
+
 test("legacy records fill missing indices and incomplete drafts reopen", () => {
     const file = sample();
     file.connections.splice(0,1);
