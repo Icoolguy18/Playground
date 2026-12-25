@@ -1,3 +1,4 @@
+import {LAYER_CATALOG} from "../components/Constants.js";
 import { TopologicalSort } from "./graphHelpers.js";
 import { inputShape, sampleAxis, validShape } from "../graph/tensorLayout.js";
 import { inputsOf } from "../graph/graphIR.js";
@@ -45,6 +46,16 @@ export const SHAPE_RULES = {
     }
 };
 
+const sharedRules = {
+    preserve: SHAPE_RULES.ReLU,
+    image: shape => result(shape.length === 3 ? [...shape] : null),
+    pool: SHAPE_RULES.MaxPool2d,
+    equal: SHAPE_RULES.Add
+};
+for (const [type, layer] of Object.entries(LAYER_CATALOG)) {
+    if (layer.shapeRule) SHAPE_RULES[type] = sharedRules[layer.shapeRule];
+}
+
 // Residual addition requires equal shapes. Concatenation may vary only along
 // the selected axis. Implicit broadcasting would differ between backends.
 function mergeShapes(type, shapes, dim, layout) {
@@ -66,7 +77,7 @@ export function inferShapes(nodes, edges, layout = "channels_first") {
         const incoming = inputsOf({edges}, node.id);
         const inShapes = incoming.map(edge => results.get(edge.fromNodeId)?.outShape ?? null);
         const rule = SHAPE_RULES[node.type];
-        if (INPUT_COUNTS[node.type]?.max === null) {
+        if (INPUT_COUNTS[node.type]?.min === 2) {
             results.set(node.id, {inShape: null, inShapes, ...rule(inShapes, node.params, layout)});
             continue;
         }

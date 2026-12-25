@@ -115,6 +115,14 @@ export const FRAMEWORK_MAP = {
     }
 };
 
+// Additional descriptors bind only local catalogue data to existing call styles.
+for (const [type, definition] of Object.entries(LAYER_CATALOG)) {
+    if (!definition.targets) continue;
+    for (const id of Object.keys(FRAMEWORK_MAP)) {
+        FRAMEWORK_MAP[id][type] = definition.targets[id] ?? null;
+    }
+}
+
 // Runtime tensors include batch at index zero. Negative indexing keeps the
 // last axis independent of rank for channels-last and feature projections.
 export function runtimeAxis(dim, sampleRank, layout) {
@@ -131,7 +139,7 @@ export function translateLayer(layerType, params, framework, sampleRank = 1) {
     const layerMap = FRAMEWORK_MAP[framework.id][layerType];
     if (!layerMap) return null;
 
-    const kwargs = [];
+    const kwargs = Object.entries(layerMap.fixed ?? {}).map(([key, value]) => [key, JSON.stringify(value)]);
     const definition = LAYER_CATALOG[layerType];
     for (const [name, spec] of Object.entries(definition.params)) {
         const value = params[name] ?? (spec.role === ROLE.REQUIRED ? spec.default : undefined);

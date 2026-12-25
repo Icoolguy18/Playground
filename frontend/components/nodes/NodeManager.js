@@ -114,6 +114,7 @@ function renderNode({id, name, type, x, y, params}) {
             } else {
                 try {
                     value = PARAM_TYPES[spec.type].parse(raw, spec);
+                    if (value < spec.min || value > spec.max) throw new Error("Value outside the allowed range.");
                 } catch (err) {
                     e.target.setCustomValidity(err.message);
                     e.target.title = err.message;

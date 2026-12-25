@@ -22,6 +22,7 @@ function element(tag, text) {
 }
 
 function documentationLink(name, url) {
+    if (!url) return element("span", name + " mapping unavailable");
     const link = element("a", name + " documentation ↗");
     link.href = url;
     link.target = "_blank";

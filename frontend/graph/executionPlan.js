@@ -17,7 +17,7 @@ export function executionPlan(graph, layout) {
         if (!shape.outShape) {
             if (inputShapes.every(Boolean)) {
                 const sizes = inputShapes.map(s => "[" + s.join(", ") + "]").join(" and ");
-                const reason = type === "Add" ? "Add needs equal shapes"
+                const reason = type !== "Concat" && sources.length > 1 ? `${type} needs equal shapes`
                     : type === "Concat" ? `Concat needs matching dimensions outside the ${params.dim ?? "feature"} axis`
                     : "Check the input dimensions and parameters";
                 issues.push({code: "unresolved-shape", severity: "error", nodeIds: [id],
