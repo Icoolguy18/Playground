@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { parseHTML, DOMParser } from "linkedom";
 import { graphCards, graphXML } from "../frontend/util/graphCards.js";
 import { modelState } from "../frontend/components/ModelState.js";
+import { DEFAULT_PARAMS } from "../frontend/components/Constants.js";
 
 const {window, document} = parseHTML(readFileSync(new URL("../frontend/playground.html", import.meta.url), "utf8"));
 Object.assign(globalThis, {window, document, CustomEvent: window.CustomEvent});
@@ -92,5 +93,34 @@ test("graph preserves positions, parameter reuse, unknown shapes and XML text", 
     assert.equal(xml.querySelectorAll("connection").length, 3);
     assert.equal(xml.querySelectorAll("layer")[1].querySelector("x").textContent, "250");
     assert.equal(xml.querySelector("connection fromNodeId").textContent, "node_1");
+    assert.equal(xml.querySelector("connection inputIndex").textContent, "0");
     assert.equal(xml.querySelector("layer:last-child trainable").getAttribute("kind"), "null");
+});
+
+test("graph exports preserve both incoming wires on linear_7 before validation", () => {
+    clearWorkspace();
+    // Reproduce the branch order in the supplied customModel XML.
+    const types = ["Input", "Linear", "Conv2d", "Conv2d", "Flatten", "Linear", "Linear", "Softmax"];
+    const ids = [1, 3, 4, 5, 6, 7, 8, 9];
+    types.forEach((type, i) => {
+        const id = ids[i];
+        modelState.addNode({
+            id: "node_" + id, type, name: type.toLowerCase() + "_" + id,
+            params: DEFAULT_PARAMS[type], x: 0, y: 0
+        });
+    });
+    for (const [from, to] of [[1,3], [1,4], [4,5], [5,6], [3,8], [6,7], [7,9], [8,7]]) {
+        modelState.addEdge("node_" + from, "node_" + to);
+    }
+    const cards = () => graphCards(modelState.getGraph());
+    const incoming = graph => graph.connections.filter(edge => edge.to === "linear_7")
+        .map(edge => [edge.from, edge.inputIndex]);
+    const snapshot = cards();
+    assert.deepEqual(incoming(snapshot), [["flatten_6", 0], ["linear_8", 1]]);
+    modelState.removeEdge("node_6", "node_7");
+    assert.deepEqual(incoming(cards()), [["linear_8", 0]]);
+    modelState.addEdge("node_6", "node_7");
+    assert.deepEqual(incoming(cards()), [["linear_8", 0], ["flatten_6", 1]]);
+    assert.equal(snapshot.connections.length, 8);
+    clearWorkspace();
 });

@@ -1,6 +1,7 @@
 import { LAYER_CATALOG } from "../components/Constants.js";
 import { FRAMEWORK_MAP } from "../constants/FrameworkMap.js";
 import { inferShapes } from "./shapeInference.js";
+import { buildGraphIR } from "../graph/graphIR.js";
 
 const kerasPaths = {
     Input: "core_layers/input",
@@ -53,14 +54,17 @@ function parameterCounts(type, params, shape) {
     };
 }
 
-export function graphCards({modelName, framework, nodes, edges}) {
+export function graphCards(source) {
+    const {modelName, nodes, edges} = buildGraphIR(source);
+    const {framework} = source;
     const keras = framework.id === "keras_3";
     const shapes = inferShapes(nodes, edges);
-    const layers = nodes.map(node => {
+    const layers = nodes.map((node, index) => {
         const shape = shapes.get(node.id);
+        const {x, y} = source.nodes[index];
         return {
             ...node,
-            params: {...node.params},
+            x, y,
             description: LAYER_CATALOG[node.type].description,
             documentation: documentation(node.type, keras),
             tensorflowDocumentation: tensorflowDocumentation(node.type),
@@ -71,8 +75,8 @@ export function graphCards({modelName, framework, nodes, edges}) {
         };
     });
     const byId = new Map(layers.map(layer => [layer.id, layer]));
-    const connections = edges.map(({fromNodeId, toNodeId}) => ({
-        fromNodeId, toNodeId,
+    const connections = edges.map(({fromNodeId, toNodeId, inputIndex}) => ({
+        fromNodeId, toNodeId, inputIndex,
         from: byId.get(fromNodeId).name,
         to: byId.get(toNodeId).name,
         shape: byId.get(fromNodeId).outputShape,
