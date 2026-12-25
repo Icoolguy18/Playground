@@ -162,6 +162,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .socket-input { top: -7px; left: 50%; transform: translateX(-50%); }
 .socket-output { bottom: -7px; left: 50%; transform: translateX(-50%); background: var(--wire); }
 .socket:hover { border-color: var(--accent); background: var(--tint); }
+#btnImportGraph { padding: 7px 10px; font-size: 11px; }
+#graphPreview { max-width: min(28rem, 85vw); color: inherit; background: var(--paper); padding: 24px; border: 1px solid var(--line); border-radius: 12px; }
+#graphPreview::backdrop { background: #2225; }
+#importSummary { white-space: pre-line; overflow-wrap: anywhere; margin: 16px 0; line-height: 1.6; }
+#graphPreview form { display: flex; gap: 10px; justify-content: flex-end; }
+#confirmImport[hidden] { display: none; }
 .graph-export { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
 .graph-export button { padding: 7px 10px; font-size: 11px; }
 .node-title { padding: 0; background: transparent; border: 0; }

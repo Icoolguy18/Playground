@@ -118,6 +118,16 @@
                 <option value="onnx" disabled>ONNX Graph Spec (planned)</option>
             </select>
                 </label>
+                <button type="button" class="btn-moon" id="btnImportGraph">Import graph</button>
+                <input type="file" id="graphFile" accept=".json,.xml,application/json,application/xml,text/xml" hidden>
+                <dialog id="graphPreview" aria-labelledby="importTitle">
+                    <h2 id="importTitle">Import graph</h2>
+                    <p id="importSummary"></p>
+                    <form method="dialog">
+                        <button class="btn-moon" autofocus>Cancel</button>
+                        <button type="button" class="btn-moon" id="confirmImport">Replace graph</button>
+                    </form>
+                </dialog>
                 <div class="graph-export">
                     <span>Export graph</span>
                     <button class="btn-moon" data-format="json" aria-label="Export graph as JSON">JSON</button>

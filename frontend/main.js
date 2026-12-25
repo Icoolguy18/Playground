@@ -1,4 +1,4 @@
-// main.js
+import { initGraphImport } from "./components/GraphImport.js";
 import { codeDrawer } from './components/CodeDrawer.js';
 import { initDragAndDrop } from './components/LayerDragAndDrop.js';
 import { initComponentBrowser } from "./components/ComponentBrowser.js";
@@ -57,6 +57,7 @@ if (modelNameInput) {
 }
 
 initInspector();
+initGraphImport();
 
 window.addEventListener("modelGraphUpdated", () => {
     if (!codeDrawer.drawer.hidden) {
