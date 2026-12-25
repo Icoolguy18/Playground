@@ -27,7 +27,7 @@ Drag empty space to pan in any direction. Scroll to pan vertically or hold Shift
 
 ## Inspecting and exporting a graph
 
-Select a layer or wire to open **Info**. **View code** opens **Code** in the same right-hand pane. Close either tab independently or press **Escape** to close the pane. Click empty canvas to clear the selection. Each card links to the selected framework and the corresponding TensorFlow documentation. Choose **JSON** or **XML** beside **Export graph** to download the current architecture, including its canvas layout. Trained weights are outside the graph.
+Select a layer or wire to open **Info**. **View code** opens **Code** in the same right-hand pane. Close each tab independently or press **Escape** to close the pane. Click empty canvas to clear the selection. Each card links to the selected framework and the corresponding TensorFlow documentation. Choose **JSON** or **XML** beside **Export graph** to download the current architecture, including its canvas layout. Trained weights are outside the graph.
 
 Both formats use schema version 1. The root holds `schemaVersion`, `modelName`, `framework`, `layers` and `connections`.
 
@@ -49,6 +49,14 @@ Code generation and graph cards both start from `buildGraphIR` in `frontend/grap
 Use `inputsOf(graph, nodeId)` to read incoming connections in slot order. Explicit indices survive edge list reordering. Unindexed edges take the next available slot, skipping reserved indices.
 
 `frontend/graph/operations.js` defines input counts. Input accepts zero, the current processing layers accept one, and Add and Concat require at least two. These merge contracts are reserved for future implementation. Snapshots preserve incomplete or invalid connections for validation. A successful graph export does not establish that the generated model can run.
+
+## Graph validation (v0.32)
+
+Select **Validate graph** to open the Validation tab. It updates as you edit. Dashed outlines identify affected layers, and dashed wires mark invalid input counts, slot assignments and cycles. You can still edit the graph and export JSON or XML.
+
+The validator checks layer identity, operation types, endpoints, input counts, ordered slots, cycles, reachability and outputs. Each diagnostic includes a code, severity, message and affected node IDs. A single output may feed several branches. A Linear layer can receive only one input.
+
+Python export currently requires one Input and one output. Multiple outputs produce a warning and block Python export because the emitters would otherwise discard branches. Unsupported merges and unresolved shapes also disable copying and downloading Python. Fix the graph to restore both controls. Passing these checks does not verify numerical correctness or runtime compatibility.
 
 ## Getting started
 
@@ -84,7 +92,7 @@ The app keeps the visual graph (DOM nodes and SVG wires) separate from the model
 1. **Adding a layer.** `ComponentBrowser` builds the palette from `LAYER_CATALOG`. A click or drop calls `NodeManager.spawnNode()`, which renders the node and registers `{ id, type, params, x, y }` in `ModelState`.
 2. **Connecting layers.** `ConnectionManager` draws the SVG Bézier wire and records the edge `{ fromNodeId, toNodeId }` in `ModelState`.
 3. **Change notification.** Any change to the graph dispatches a `modelGraphUpdated` window event. `main.js` listens for it and refreshes the code drawer if it is open.
-4. **Code generation.** `CodeDrawer` reads `ModelState.getGraph()`, picks the emitter for the selected framework, and each emitter runs `TopologicalSort` (Kahn's algorithm) so that layers are emitted in dependency order.
+4. **Code generation.** The selected emitter validates a snapshot before planning. The Code tab displays generated Python or the issues preventing export.
 
 `ModelState`, `ConnectionManager` and `CodeDrawer` are single shared instances (module-level singletons), so every component works on the same graph.
 
@@ -124,18 +132,16 @@ ModelPlayround/
 
 These are known and expected at v0.01:
 
-- **Parameter mapping (next version's focus).** Parameters are passed through as typed, without type checking or per-framework translation. The Keras emitter uses lowercase PyTorch-style layer names and positional PyTorch arguments (for example `tf.keras.layers.linear(512,10)`), so its output does not run yet. The PyTorch emitter does not use the `Input` node's shape, and parameter values are not validated.
-- **Linear chains only.** The emitters feed each layer the output of the previous layer in sorted order, so branching or merging graphs are not represented correctly in the generated code. There are no merge layers (such as add or concatenate).
-- **No connection rules yet.** Any output can be wired to any input, including combinations that make no sense (for example `Softmax` into `Conv2d`, or a cycle). A rule base that flags or blocks invalid connections is planned for a later version.
+- **Merge operations.** Add and Concat have structural contracts. They are not available in the palette or Python emitters yet.
 - **Partial shape inference.** Disconnected layers, cycles and multiple incoming connections can leave shapes unknown.
 - **Local session.** Reloading clears the graph. Download the graph or generated code before leaving.
-- **No training or execution.** The app only generates code. It does not run, train or validate models.
+- **No training or execution.** The app only generates code. It checks graph structure but does not execute or train models.
 - **ONNX export** is listed but disabled.
 - The `emmiters` folder and file names are misspelled (`emitters`); renaming them means updating the imports in `CodeDrawer.js`.
 
 ## Roadmap
 
-1. Parameter mapping per framework, so that generated Keras and PyTorch code runs as is.
-2. A connection rule base that flags or blocks invalid connections.
+1. Make shape inference aware of framework tensor layouts.
+2. Support ordered multi-input execution plans and merge operations in both emitters.
 3. **TODO** Import JSON and XML graphs, validate their schema and restore layers, positions and connections.
 4. Later, a Java backend and further export targets.
