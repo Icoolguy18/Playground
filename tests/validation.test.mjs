@@ -13,6 +13,29 @@ const residual = {x: "Input", f: "Linear", y: "Add"};
 const links = [["x","f"], ["x","y"], ["f","y"]];
 const codes = ir => validateGraph(ir).map(issue => issue.code);
 
+test("empty and input-only graphs explain the next required connection", () => {
+    assert.deepEqual(codes(graph({}, [])), ["missing-input"]);
+    assert.deepEqual(codes(graph({x: "Input"}, [])), ["missing-output"]);
+});
+
+test("cycles identify their participants separately from unreachable descendants", () => {
+    const ir = graph({x: "Input", a: "ReLU", b: "ReLU", c: "Flatten", d: "ReLU"},
+        [["a","b"], ["b","a"], ["b","c"], ["x","d"]]);
+    const issues = validateGraph(ir);
+    assert.deepEqual(issues.find(i => i.code === "cycle").nodeIds, ["a","b"]);
+    assert.deepEqual(issues.find(i => i.code === "disconnected").nodeIds, ["a","b","c"]);
+    assert.ok(codes(graph({x: "Input", a: "ReLU"}, [["a","a"]])).includes("cycle"));
+});
+
+test("output discovery uses the original graph even if a merge has too many inputs", () => {
+    const ir = graph({...residual, y: "Linear", out: "Softmax"}, [...links, ["y","out"]]);
+    assert.deepEqual(codes(ir), ["input-count"]);
+    const branches = graph({x: "Input", a: "ReLU", b: "Flatten"}, [["x","a"], ["x","b"]]);
+    const [issue] = validateGraph(branches);
+    assert.equal(issue.code, "multiple-outputs");
+    assert.equal(issue.severity, "warning");
+});
+
 test("fan-out and ordered merges are structurally valid", () => {
     for (const y of ["Add", "Concat"]) {
         const ir = graph({...residual, y}, links);
