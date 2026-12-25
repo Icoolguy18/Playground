@@ -5,11 +5,13 @@
 //   - Keys must match the param names in LAYER_CATALOG.
 
 import {AXIS, PARAM_TYPES, ROLE, TYPE} from "./LayerHelpers.js";
-import {LAYER_CATALOG} from "../components/Constants.js";
+import {LAYER_CATALOG, MERGE_LAYERS} from "../components/Constants.js";
 import {sampleAxis} from "../graph/tensorLayout.js";
 
 export const FRAMEWORK_MAP = {
     pytorch_2: {
+        Concat: {className: "torch.cat", invocation: "listFunction", params: {dim: "dim"}},
+        Add: {className: "torch.add", invocation: "binaryReduction", params: {}},
         Input: null,  //todo: [CR] Seems redundant, if we add a checker in the frontend which checks for sanity that we are not introducing incorrect id, we can check for input type as well.
         Flatten: {
             className: "nn.Flatten",
@@ -59,6 +61,8 @@ export const FRAMEWORK_MAP = {
     },
 
     keras_3: {
+        Concat: {className: "layers.Concatenate", invocation: "listLayer", params: {dim: "axis"}},
+        Add: {className: "layers.Add", invocation: "listLayer", params: {}},
         Input: {
             className: "keras.Input",
             params: { shape: "shape" }
@@ -128,8 +132,9 @@ export function translateLayer(layerType, params, framework, sampleRank = 1) {
     if (!layerMap) return null;
 
     const kwargs = [];
-    for (const [name, spec] of Object.entries(LAYER_CATALOG[layerType].params)) {
-        const value = params[name]
+    const definition = LAYER_CATALOG[layerType] ?? MERGE_LAYERS[layerType];
+    for (const [name, spec] of Object.entries(definition.params)) {
+        const value = params[name] ?? (spec.role === ROLE.REQUIRED ? spec.default : undefined);
         const mappedName = layerMap.params[name]
 
         if (value == null) continue;
@@ -148,5 +153,7 @@ export function translateLayer(layerType, params, framework, sampleRank = 1) {
         kwargs.push([mappedName, text]);
     }
 
-    return { className: layerMap.className, kwargs };
+    const translated = {className: layerMap.className, kwargs};
+    if (layerMap.invocation) translated.invocation = layerMap.invocation;
+    return translated;
 }

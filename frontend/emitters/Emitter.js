@@ -25,7 +25,8 @@ export class Emitter {
             return {plan: null, issues};
         }
         for (const node of graph.nodes) {
-            if (node.type !== "Input" && !FRAMEWORK_MAP[this.framework.id]?.[node.type]) {
+            const mapping = FRAMEWORK_MAP[this.framework.id]?.[node.type];
+            if (node.type !== "Input" && (!mapping || (mapping.invocation && !this.mergeCalls?.[mapping.invocation]))) {
                 issues.push({code: "unsupported", severity: "error", nodeIds: [node.id],
                     message: `${this.framework.name} export does not yet support ${node.type}.`});
             }

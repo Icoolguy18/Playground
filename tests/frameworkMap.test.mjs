@@ -7,6 +7,18 @@ import { FRAMEWORK_REGISTRY, LAYER_CATALOG } from '../frontend/components/Consta
 const torch = FRAMEWORK_REGISTRY.pytorch_2;
 const keras = FRAMEWORK_REGISTRY.keras_3;
 
+test('merge contracts distinguish function, reduction and layer calls', () => {
+    assert.deepEqual(translateLayer('Concat', {dim:'channel'}, torch, 3), {
+        className:'torch.cat', invocation:'listFunction', kwargs:[['dim','1']]
+    });
+    assert.deepEqual(translateLayer('Concat', {dim:'channel'}, keras, 3), {
+        className:'layers.Concatenate', invocation:'listLayer', kwargs:[['axis','-1']]
+    });
+    assert.equal(translateLayer('Add', {}, torch).invocation, 'binaryReduction');
+    assert.equal(translateLayer('Add', {}, keras).invocation, 'listLayer');
+    assert.deepEqual(translateLayer('Concat', {}, torch).kwargs, [['dim','1']]);
+});
+
 test('runtime axes include batch and agree with the image layout', () => {
     const axes = ['batch', 'channel', 'height', 'width', 'feature'];
     assert.deepEqual(axes.map(dim => runtimeAxis(dim, 3, torch.layout)), [0, 1, 2, 3, -1]);
