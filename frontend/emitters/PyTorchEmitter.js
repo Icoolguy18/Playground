@@ -9,15 +9,12 @@ const TORCH_ACTIVATIONS = {
 
 export class PyTorchEmitter extends Emitter {
     render(plan, graph) {
-        const steps = this.connectedSteps(plan);
-        const stepVars = new Set(steps.map(step => step.varName))
-
-        const inputArg = steps.map(step => step.inputVar).find(v => v && !stepVars.has(v)) ?? "x";
+        const {steps, inputs: [inputArg], outputs: [output]} = plan;
         const initLines = [];
         const forwardLines = [];
         for (const step of steps) {
             initLines.push(`self.${step.varName} = ${step.className}(${this.formatKwargs(step.kwargs)})`);
-            forwardLines.push(`${step.varName} = self.${step.varName}(${step.inputVar})`);
+            forwardLines.push(`${step.varName} = self.${step.varName}(${step.inputVars[0]})`);
             if (step.activation) {
                 const apply = TORCH_ACTIVATIONS[step.activation];
                 if (apply) forwardLines.push(`${step.varName} = ${apply(step.varName)}`);
@@ -25,7 +22,6 @@ export class PyTorchEmitter extends Emitter {
             }
         }
 
-        const output = this.outputVar(plan, steps) ?? inputArg;
         const indent = (lines, indent) => lines.map(line => " ".repeat(indent) + line);
 
         return [
