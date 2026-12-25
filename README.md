@@ -2,9 +2,9 @@
 
 Design a neural network on a canvas, inspect the tensors moving between layers and generate Python for **PyTorch 2** or **Keras 3**. Model Playground runs in the browser using native JavaScript modules. The local Node.js server serves static files. Model design and code generation need no application backend.
 
-**v1.00 release goal** — draw a model, export it, reopen it in either graph format and continue editing with a wider selection of layers. The table distinguishes the [merged v0.30 implementation](https://github.com/Icoolguy18/Playground/commit/256b3ea5a3bbea9b5bb9e4b2ca670479e3675c69) from the proposed v0.40 work.
+**v1.00 release goal** — draw a model, export it, reopen it in either graph format and continue editing with a wider selection of layers. The table distinguishes the [merged v0.30 implementation](https://github.com/Icoolguy18/Playground/commit/256b3ea5a3bbea9b5bb9e4b2ca670479e3675c69) from the features implemented on the v0.40 branch for v1.00.
 
-| Capability | v0.30 | v1.00 target |
+| Capability | v0.30 | v0.40 implementation |
 | --- | --- | --- |
 | Visual editor, canvas controls and component search | Available | Retained |
 | Inspect nodes, connections, tensor shapes and parameter counts | Available | Retained for every supported layer |
@@ -12,7 +12,7 @@ Design a neural network on a canvas, inspect the tensors moving between layers a
 | Generate, copy and download Python | PyTorch 2 and Keras 3 | Same targets with per-layer compatibility checks |
 | Export editable architecture data | JSON and XML, schema v1 | Backward-compatible graph export |
 | Open saved architectures | Export only | Import JSON or XML and restore the canvas |
-| Component catalogue | Eleven operations | All reviewed configurations supported by the shared frontend rules |
+| Component catalogue | Eleven operations | 56 operations including target-specific entries |
 
 ## Run locally
 
@@ -32,9 +32,9 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173). The root redirects to `frontend/pl
 3. Drag from each output socket to the next input. Set the input shape to `[3, 224, 224]` and the linear output width to `10`. Edit parameters directly on the nodes.
 4. Select a layer or wire to open **Info**. Check the incoming and outgoing shapes, inferred dimensions, parameter counts and documentation links.
 5. Open **View code**. Switch targets to compare the generated definitions. Resolve any reported issues, then copy the code or download `<ModelName>.py`.
-6. Use **Export graph** to download JSON or XML before leaving the page. In v0.30, reloading clears the workspace and there is no file picker to reopen a graph.
+6. Use **Export graph** to download JSON or XML before leaving the page. Reloading clears the workspace. Use **Import graph** to reopen a saved architecture.
 
-### Available components
+### Original components
 
 | Group | Operations |
 | --- | --- |
@@ -46,7 +46,19 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173). The root redirects to `frontend/pl
 
 One output can feed several branches. Connect each branch to the same merge socket. **Add** requires equal shapes. **Concat** joins tensors along a chosen axis and requires matching dimensions elsewhere. Choose the channel axis for image channels and the feature axis for flattened vectors. Reconnecting a wire puts it last.
 
-The v0.40 catalogue proposal includes standalone activations, average pooling and additional elementwise merges. Eligibility depends on parameter, shape and target support. Framework-specific options should remain visible with clear compatibility information.
+### Components added in v0.40
+
+The browser lists 43 operations available on both targets, three PyTorch-only options and ten Keras-only options. Target-specific cards display the framework. Switching targets keeps every node and blocks Python export if the target lacks a mapping.
+
+| Availability | New operations |
+| --- | --- |
+| Both, activations | Sigmoid, Tanh, ReLU6, GELU, SELU, CELU, SiLU, Mish, Hardsigmoid, Hardswish, Hardtanh, Softsign, Softplus, LogSigmoid, Tanhshrink, Hardshrink, Softshrink, Identity, LeakyReLU, ELU, LogSoftmax |
+| Both, image operations and regularisation | AvgPool2d, GlobalAvgPool2d, GlobalMaxPool2d, ZeroPad2d, Upsample, Dropout2d, AlphaDropout |
+| Both, merges | Multiply, Maximum, Minimum, Subtract |
+| PyTorch only | RReLU, Threshold, FeatureAlphaDropout |
+| Keras only | Exponential, SparsePlus, SquarePlus, SparseSigmoid, Sparsemax, GaussianDropout, GaussianNoise, ActivityRegularization, Rescaling, Average |
+
+Subtract takes exactly two ordered inputs. Global pools retain singleton spatial dimensions. Upsampling uses nearest neighbours. LogSoftmax uses the final runtime dimension, which differs between image layouts. Some activations require a recent Keras 3 release. The catalogue covers selected parameter configurations. Recurrent state, attention with distinct input roles and arbitrary custom functions remain outside this release.
 
 ### Canvas and inspection
 
@@ -69,7 +81,7 @@ Both exports use schema version 1. The file records `modelName`, `framework`, `l
 
 The canvas records image inputs in channel-first order without a batch dimension. Cards report shapes in the target layout. Shape estimates, parameter counts, descriptions and documentation accompany the graph. XML uses a `modelGraph` root and typed values. JSON represents unresolved dimensions and counts with `null`.
 
-**Planned import workflow for v1.00.** Choose **Import graph**, select an exported JSON or XML file, check the preview and confirm replacement. The editor will restore positions, settings and input order, then recalculate shapes and counts. Incomplete graphs can be repaired before generating Python. A failed import leaves the open canvas intact.
+Choose **Import graph**, select an exported JSON or XML file, check the preview and confirm **Replace graph**. The editor restores positions, settings and input order, then recalculates shapes and counts. Export any unsaved work before replacing it. Limits are 5 MiB, 1,000 layers and 5,000 wires. Use schema v1 files from Model Playground. Framework checkpoints and arbitrary XML or JSON formats are unsupported. Incomplete graphs can be repaired before generating Python. A failed import leaves the open canvas intact.
 
 Graph files describe architecture. They contain no trained weights, optimiser state or dataset. Generated Python is a separate download.
 
@@ -91,9 +103,10 @@ For numerical checks on v0.30 and later, install NumPy, PyTorch and Keras 3 in y
 
 ```bash
 python tests/runtime_smoke.py
+python tests/catalogue_smoke.py
 ```
 
-The smoke test compares generated residual and concatenation examples with NumPy. Keras uses the PyTorch backend by default. A separate TensorFlow run is needed to verify that backend.
+The smoke test compares generated residual and concatenation examples with NumPy. Keras uses the PyTorch backend by default. The catalogue test runs all 77 supported new layer and target combinations. Set `$env:KERAS_BACKEND="tensorflow"` in PowerShell before starting Python to check TensorFlow. Both backend configurations passed with Keras 3.15.1 and PyTorch 2.14.1.
 
 ## Development and design
 
