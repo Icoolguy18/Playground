@@ -35,6 +35,20 @@ test("empty and input-only graphs explain the next required connection", () => {
     assert.deepEqual(codes(graph({x: "Input"}, [])), ["missing-output"]);
 });
 
+test("export checks distinguish input count and existing shape inference limits", () => {
+    const twoInputs = graph({x: "Input", y: "Input", z: "Add"}, [["x","z"], ["y","z"]]);
+    assert.deepEqual(validateGraph(twoInputs), []);
+    const wrongRank = graph({x: "Input", conv: "Conv2d"}, [["x","conv"]]);
+    wrongRank.nodes[0].params.shape = [10];
+    wrongRank.nodes[1].params = {out_channels: 8, kernel_size: 3};
+    for (const emitter of Object.values(EMITTERS)) {
+        assert.equal(emitter.preview(twoInputs).issues[0].code, "multiple-inputs");
+        const {issues, code} = emitter.preview(wrongRank);
+        assert.equal(code, null);
+        assert.equal(issues[0].code, "unresolved-shape");
+    }
+});
+
 test("cycles identify their participants separately from unreachable descendants", () => {
     const ir = graph({x: "Input", a: "ReLU", b: "ReLU", c: "Flatten", d: "ReLU"},
         [["a","b"], ["b","a"], ["b","c"], ["x","d"]]);

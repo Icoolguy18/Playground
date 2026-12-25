@@ -5,6 +5,7 @@ import { parseHTML, DOMParser } from "linkedom";
 import { graphCards, graphXML } from "../frontend/util/graphCards.js";
 import { modelState } from "../frontend/components/ModelState.js";
 import { DEFAULT_PARAMS } from "../frontend/components/Constants.js";
+import { EMITTERS } from "../frontend/emitters/registry.js";
 
 const {window, document} = parseHTML(readFileSync(new URL("../frontend/playground.html", import.meta.url), "utf8"));
 Object.assign(globalThis, {window, document, CustomEvent: window.CustomEvent});
@@ -149,6 +150,13 @@ test("graph exports preserve both incoming wires on linear_7 before validation",
         .map(edge => [edge.from, edge.inputIndex]);
     const snapshot = cards();
     assert.deepEqual(incoming(snapshot), [["flatten_6", 0], ["linear_8", 1]]);
+    for (const emitter of Object.values(EMITTERS)) {
+        const {code, issues} = emitter.preview(modelState.getGraph());
+        assert.equal(code, null);
+        assert.deepEqual(issues.map(issue => issue.code), ["input-count"]);
+        assert.deepEqual(issues[0].nodeIds, ["node_7"]);
+        assert.match(issues[0].message, /linear_7 expects 1 input but receives 2 from flatten_6, linear_8/);
+    }
     modelState.removeEdge("node_6", "node_7");
     assert.deepEqual(incoming(cards()), [["linear_8", 0]]);
     modelState.addEdge("node_6", "node_7");
