@@ -1,2 +1,6 @@
 node_modules/
 .idea
+
+# Local Git handoffs and exported project snapshots
+/playground-*.bundle
+/playground-v*-source.zip
