@@ -1,94 +1,109 @@
 import { LAYER_CATALOG } from "./Constants.js";
 
+function createCard(type, definition, onAdd) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "layer-card";
+    card.draggable = true;
+    card.dataset.type = type;
+    card.dataset.kind = definition.kind;
+    card.title = definition.description;
+    card.setAttribute("aria-label", `Add ${type}`);
+
+    const info = document.createElement("span");
+    info.className = "layer-info";
+
+    const badge = document.createElement("span");
+    badge.className = `layer-icon-badge ${definition.badgeClass}`;
+    badge.textContent = definition.code;
+    badge.setAttribute("aria-hidden", "true");
+
+    const name = document.createElement("span");
+    name.className = "layer-name";
+    name.textContent = type;
+    const targets = definition.targets;
+    if (targets && (!targets.keras_3 || !targets.pytorch_2)) {
+        const only = targets.keras_3 ? "Keras" : "PyTorch";
+        const label = document.createElement("small");
+        label.textContent = only + " only";
+        name.append(label);
+        card.setAttribute("aria-label", "Add " + type + ", " + only + " only");
+        card.title += " " + only + " only.";
+    }
+
+    const addMark = document.createElement("span");
+    addMark.className = "drag-handle";
+    addMark.textContent = "+";
+    addMark.setAttribute("aria-hidden", "true");
+
+    info.append(badge, name);
+    card.append(info, addMark);
+    card.addEventListener("click", () => onAdd(type));
+    return card;
+}
+
+function createGroup(title, expanded) {
+    const section = document.createElement("details");
+    section.className = "category-group";
+    section.toggleAttribute("open", expanded);
+    const heading = document.createElement("summary");
+    heading.className = "category-title";
+    const count = document.createElement("span");
+    count.className = "category-count";
+    heading.append(title, count);
+    section.append(heading);
+    return {section, count, entries: [], expanded};
+}
+
 export function initComponentBrowser(onAdd) {
     const palette = document.getElementById("paletteList");
     const search = document.getElementById("layerSearch");
+    const support = document.getElementById("layerSupport");
     const emptyResult = document.getElementById("noSearchResults");
-
+    const groups = new Map();
     palette.replaceChildren();
 
-    const groups = new Map();
-    const entries = [];
-
     for (const [type, definition] of Object.entries(LAYER_CATALOG)) {
-        let group = groups.get(definition.group);
-
-        if (!group) {
-            const section = document.createElement("section");
-            section.className = "category-group";
-
-            const heading = document.createElement("h3");
-            heading.className = "category-title";
-            heading.textContent = definition.group;
-
-            section.append(heading);
-            palette.append(section);
-
-            group = { section, cards: []}
-            groups.set(definition.group, group);
+        const {group, kind, aliases, targets} = definition;
+        if (!groups.has(group)) {
+            const category = createGroup(group, groups.size === 0);
+            groups.set(group, category);
+            palette.append(category.section);
         }
-
-        const card = document.createElement("button");
-        card.type = "button";
-        card.className = "layer-card";
-        card.draggable = true;
-        card.dataset.type = type;
-        card.dataset.kind = definition.kind;
-        card.title = definition.description;
-        card.setAttribute("aria-label", `Add ${type}`);
-
-        const info = document.createElement("span");
-        info.className = "layer-info";
-
-        const badge = document.createElement("span");
-        badge.className = `layer-icon-badge ${definition.badgeClass}`;
-        badge.textContent = definition.code;
-        badge.setAttribute("aria-hidden", "true");
-
-        const name = document.createElement("span");
-        name.className = "layer-name";
-        name.textContent = type;
-        const targets = definition.targets;
-        if (targets && (!targets.keras_3 || !targets.pytorch_2)) {
-            const only = targets.keras_3 ? "Keras" : "PyTorch";
-            name.textContent += " · " + only;
-            card.title += " " + only + " only.";
-        }
-
-        const addMark = document.createElement("span");
-        addMark.className = "drag-handle";
-        addMark.textContent = "+";
-        addMark.setAttribute("aria-hidden", "true");
-
-        info.append(badge, name);
-        card.append(info, addMark);
-        card.addEventListener("click", () => onAdd(type));
-        group.section.append(card);
-
-        group.cards.push(card);
-        entries.push({
-            card, searchText: [
-                type, definition.group, definition.kind, definition.description, definition.aliases, name.textContent,
-            ].join(" ").toLowerCase()
-        });
+        const category = groups.get(group);
+        const card = createCard(type, definition, onAdd);
+        const searchText = [type, group, kind, aliases, card.title].join(" ").toLowerCase();
+        category.entries.push({card, searchText, targets});
+        category.section.append(card);
     }
 
+    // Remember the user's open categories while search temporarily reveals matches.
+    let searching = false;
     function filterOperators() {
         const query = search.value.trim().toLowerCase();
-        let visibleCount = 0;
-
-        for (const {card, searchText} of entries){
-            card.hidden = !searchText.includes(query);
-            if (!card.hidden) visibleCount++;
+        const filter = support.value;
+        let total = 0;
+        for (const group of groups.values()) {
+            const {section, count, entries} = group;
+            let matches = 0;
+            for (const {card, targets, searchText} of entries) {
+                const compatible = !targets || filter === "all" || (filter === "shared"
+                    ? targets.keras_3 && targets.pytorch_2 : targets[filter]);
+                card.hidden = !compatible || !searchText.includes(query);
+                if (!card.hidden) matches++;
+            }
+            if (query && !searching) group.expanded = section.hasAttribute("open");
+            if (query || searching) section.toggleAttribute("open", query ? matches > 0 : group.expanded);
+            section.hidden = matches === 0;
+            count.textContent = String(matches);
+            total += matches;
         }
-
-        for (const {section , cards} of groups.values()) {
-            section.hidden = cards.every(card => card.hidden);
-        }
-
-        emptyResult.hidden = visibleCount > 0;
+        searching = Boolean(query);
+        emptyResult.hidden = total > 0;
+        palette.parentElement.scrollTop = 0;
     }
 
     search.addEventListener("input", filterOperators);
-    filterOperators()
+    support.addEventListener("change", filterOperators);
+    filterOperators();
 }

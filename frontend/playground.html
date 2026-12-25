@@ -74,6 +74,13 @@
                         autocomplete="off"
                         aria-controls="paletteList"
                 >
+                <label class="sr-only" for="layerSupport">Filter layers by framework support</label>
+                <select id="layerSupport" class="dropdown-select" aria-controls="paletteList">
+                    <option value="all" selected>All layers</option>
+                    <option value="shared">Both frameworks</option>
+                    <option value="pytorch_2">Supports PyTorch</option>
+                    <option value="keras_3">Supports Keras</option>
+                </select>
             </div>
 
             <div class="palette-scroll">
