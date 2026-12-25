@@ -23,6 +23,8 @@ function spatial(shape, params, layout, pooling) {
 }
 
 export const SHAPE_RULES = {
+    Add: shapes => mergeShapes("Add", shapes),
+    Concat: (shapes, params, layout) => mergeShapes("Concat", shapes, params.dim ?? "feature", layout),
     Input: (_, params, layout) => result(inputShape(params.shape, layout)),
     Flatten: shape => result([shape.reduce((a, b) => a * b, 1)]),
     ReLU: shape => result([...shape]),
@@ -45,11 +47,10 @@ export const SHAPE_RULES = {
 
 // Residual addition requires equal shapes. Concatenation may vary only along
 // the selected axis. Implicit broadcasting would differ between backends.
-function mergeShapes(node, shapes, layout) {
-    if (shapes.length < INPUT_COUNTS[node.type].min || shapes.some(shape => !shape)) return result(null);
+function mergeShapes(type, shapes, dim, layout) {
+    if (shapes.length < INPUT_COUNTS[type].min || shapes.some(shape => !validShape(shape))) return result(null);
     const first = shapes[0];
-    const axis = node.type === "Concat"
-        ? sampleAxis(node.params.dim ?? "feature", first.length, layout) : -1;
+    const axis = type === "Concat" ? sampleAxis(dim, first.length, layout) : -1;
     if (axis === null) return result(null);
     const compatible = shapes.every(shape => shape.length === first.length &&
         shape.every((size, i) => i === axis || size === first[i]));
@@ -64,12 +65,12 @@ export function inferShapes(nodes, edges, layout = "channels_first") {
     for (const node of TopologicalSort(nodes, edges)) {
         const incoming = inputsOf({edges}, node.id);
         const inShapes = incoming.map(edge => results.get(edge.fromNodeId)?.outShape ?? null);
-        if (node.type === "Add" || node.type === "Concat") {
-            results.set(node.id, {inShape: null, inShapes, ...mergeShapes(node, inShapes, layout)});
+        const rule = SHAPE_RULES[node.type];
+        if (INPUT_COUNTS[node.type]?.max === null) {
+            results.set(node.id, {inShape: null, inShapes, ...rule(inShapes, node.params, layout)});
             continue;
         }
         const inShape = node.type !== "Input" && inShapes.length === 1 ? inShapes[0] : null;
-        const rule = SHAPE_RULES[node.type];
         const output = rule && (node.type === "Input" || inShape)
             ? rule(inShape, node.params, layout) : result(null);
         results.set(node.id, {inShape, ...output});

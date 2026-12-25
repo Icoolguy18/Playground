@@ -139,7 +139,8 @@ test('every catalog layer has a rule, and each rule infers exactly the INFERRED 
             .filter(([, spec]) => spec.role === ROLE.INFERRED)
             .map(([name]) => name)
             .sort();
-        const { inferred } = SHAPE_RULES[type](sampleInput, sampleParams);
+        const sample = definition.kind === 'merge' ? [sampleInput, sampleInput] : sampleInput;
+        const { inferred } = SHAPE_RULES[type](sample, sampleParams);
         assert.deepEqual(Object.keys(inferred).sort(), expected, `${type} inferred params`);
     }
 });

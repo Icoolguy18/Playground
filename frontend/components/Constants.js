@@ -34,7 +34,7 @@ export const FRAMEWORK_REGISTRY = {
 //         INFERRED = no input box; filled by shape inference from the previous layer
 const ACTIVATION_OPTIONS = ["none", "relu", "sigmoid", "tanh", "softmax"];
 
-export const MERGE_LAYERS = {
+const MERGE_LAYERS = {
     Concat: {
         code: "CAT", group: "Merge layers", kind: "merge", badgeClass: "badge-merge",
         description: "Join two or more tensors in wire order along the selected dimension.",
@@ -144,6 +144,7 @@ export const LAYER_CATALOG = {
         params: {}
     },
 
+    ...MERGE_LAYERS,
     Softmax: {
         code: "SM",
         group: "Activations",

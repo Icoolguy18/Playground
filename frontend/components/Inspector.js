@@ -36,7 +36,9 @@ function renderCard(body, card, framework) {
         fields.append(element("dt", name), element("dd", display ?? "Unknown"));
     }
     if (card.type) {
-        if (card.type !== "Input") row("Input shape", card.inputShape);
+        if (card.inputShapes) {
+            card.inputShapes.forEach((shape, i) => row(`Input ${i + 1}`, shape));
+        } else if (card.type !== "Input") row("Input shape", card.inputShape);
         row("Output shape", card.outputShape);
         row("Trainable", card.parameters.trainable?.toLocaleString());
         row("Reused across positions", card.parameters.reusedAcrossPositions?.toLocaleString());
@@ -47,6 +49,7 @@ function renderCard(body, card, framework) {
     } else {
         row("From", card.from);
         row("To", card.to);
+        row("Destination input", card.inputIndex + 1);
         row("Tensor shape", card.shape);
     }
     const primary = framework.id === "keras_3" ? "Keras" : framework.name;
@@ -83,7 +86,7 @@ function refreshValidation() {
             if (node && viewport.contains(node)) node.classList.add("graph-issue");
         }
         for (const wire of connectionManager.connections) {
-            if (issue.code === "input-count" || issue.code === "input-slot") {
+            if (["input-count", "input-slot", "unresolved-shape"].includes(issue.code)) {
                 if (issue.nodeIds.includes(wire.toNode.id)) wire.groupEl.classList.add("graph-issue");
             } else if (issue.code === "cycle" && issue.nodeIds.includes(wire.fromNode.id)
                 && issue.nodeIds.includes(wire.toNode.id)) {

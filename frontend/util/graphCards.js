@@ -4,6 +4,8 @@ import { inferShapes } from "./shapeInference.js";
 import { buildGraphIR } from "../graph/graphIR.js";
 
 const kerasPaths = {
+    Add: "merging_layers/add",
+    Concat: "merging_layers/concatenate",
     Input: "core_layers/input",
     Flatten: "reshaping_layers/flatten",
     Linear: "core_layers/dense",
@@ -17,7 +19,8 @@ const kerasPaths = {
 
 function documentation(type, keras) {
     if (keras) return `https://keras.io/api/layers/${kerasPaths[type]}/`;
-    const path = type === "Input" ? "tensors" : `generated/torch.nn.${type}`;
+    const mapped = FRAMEWORK_MAP.pytorch_2[type];
+    const path = !mapped ? "tensors" : "generated/" + mapped.className.replace(/^nn\./, "torch.nn.");
     return `https://docs.pytorch.org/docs/stable/${path}.html`;
 }
 
@@ -69,6 +72,7 @@ export function graphCards(source) {
             documentation: documentation(node.type, keras),
             tensorflowDocumentation: tensorflowDocumentation(node.type),
             inputShape: shape?.inShape ?? null,
+            ...(shape?.inShapes && {inputShapes: shape.inShapes}),
             outputShape: shape?.outShape ?? null,
             inferred: shape?.inferred ?? {},
             parameters: parameterCounts(node.type, node.params, shape)

@@ -83,6 +83,11 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     --group-tint: #d0cdd8;
 }
 
+.layer-card[data-kind="merge"], .badge-merge {
+    --group-ink: #365960;
+    --group-tint: #bfd0cd;
+}
+.badge-merge { background: var(--group-tint); color: var(--group-ink); }
 .layer-card[data-kind="activation"] {
     --group-ink: #814e59;
     --group-tint: #dec6c5;

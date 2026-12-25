@@ -5,7 +5,7 @@
 //   - Keys must match the param names in LAYER_CATALOG.
 
 import {AXIS, PARAM_TYPES, ROLE, TYPE} from "./LayerHelpers.js";
-import {LAYER_CATALOG, MERGE_LAYERS} from "../components/Constants.js";
+import {LAYER_CATALOG} from "../components/Constants.js";
 import {sampleAxis} from "../graph/tensorLayout.js";
 
 export const FRAMEWORK_MAP = {
@@ -132,7 +132,7 @@ export function translateLayer(layerType, params, framework, sampleRank = 1) {
     if (!layerMap) return null;
 
     const kwargs = [];
-    const definition = LAYER_CATALOG[layerType] ?? MERGE_LAYERS[layerType];
+    const definition = LAYER_CATALOG[layerType];
     for (const [name, spec] of Object.entries(definition.params)) {
         const value = params[name] ?? (spec.role === ROLE.REQUIRED ? spec.default : undefined);
         const mappedName = layerMap.params[name]

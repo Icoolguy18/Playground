@@ -7,7 +7,8 @@ import { buildGraphIR, inputsOf } from "../frontend/graph/graphIR.js";
 test("every palette operation has an input contract", () => {
     for (const type of Object.keys(LAYER_CATALOG)) {
         const count = type === "Input" ? 0 : 1;
-        assert.deepEqual(INPUT_COUNTS[type], {min: count, max: count});
+        const expected = LAYER_CATALOG[type].kind === "merge" ? {min:2, max:null} : {min:count, max:count};
+        assert.deepEqual(INPUT_COUNTS[type], expected);
     }
 });
 
