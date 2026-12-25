@@ -6,6 +6,7 @@
 
 import {AXIS, PARAM_TYPES, ROLE, TYPE} from "./LayerHelpers.js";
 import {LAYER_CATALOG} from "../components/Constants.js";
+import {sampleAxis} from "../graph/tensorLayout.js";
 
 export const FRAMEWORK_MAP = {
     pytorch_2: {
@@ -110,10 +111,17 @@ export const FRAMEWORK_MAP = {
     }
 };
 
-export const LAYOUT_AXES = {
-    channels_first: { [AXIS.BATCH]: 0, [AXIS.CHANNEL]: 1, [AXIS.FEATURE]: 1, [AXIS.HEIGHT]: 2, [AXIS.WIDTH]: 3,},
-    channels_last: { [AXIS.BATCH]: 0, [AXIS.HEIGHT]: 1, [AXIS.WIDTH]: 2, [AXIS.CHANNEL]: -1, [AXIS.FEATURE]: -1,},
-};
+// Runtime tensors include batch at index zero. Negative indexing keeps the
+// last axis independent of rank for channels-last and feature projections.
+export function runtimeAxis(dim, sampleRank, layout) {
+    if (dim === AXIS.BATCH) return 0;
+    const index = sampleAxis(dim, sampleRank, layout);
+    if (index === null) throw new Error(`No ${dim} axis for sample rank ${sampleRank}`);
+    if (index === sampleRank - 1 && (layout === "channels_last" || (dim === AXIS.FEATURE && sampleRank > 1))) {
+        return -1;
+    }
+    return index + 1;
+}
 
 export function translateLayer(layerType, params, framework, sampleRank = 1) {
     const layerMap = FRAMEWORK_MAP[framework.id][layerType];
@@ -134,7 +142,7 @@ export function translateLayer(layerType, params, framework, sampleRank = 1) {
 
         if (name === "activation" && value === "none") continue;
         const text = spec.type === TYPE.AXIS ?
-            String(value === AXIS.FEATURE && sampleRank > 1 ? -1 : LAYOUT_AXES[framework.layout][value]) :
+            String(runtimeAxis(value, sampleRank, framework.layout)) :
             PARAM_TYPES[spec.type].format(value);
 
         kwargs.push([mappedName, text]);
