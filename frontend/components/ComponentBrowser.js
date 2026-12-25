@@ -48,6 +48,12 @@ export function initComponentBrowser(onAdd) {
         const name = document.createElement("span");
         name.className = "layer-name";
         name.textContent = type;
+        const targets = definition.targets;
+        if (targets && (!targets.keras_3 || !targets.pytorch_2)) {
+            const only = targets.keras_3 ? "Keras" : "PyTorch";
+            name.textContent += " · " + only;
+            card.title += " " + only + " only.";
+        }
 
         const addMark = document.createElement("span");
         addMark.className = "drag-handle";
@@ -62,7 +68,7 @@ export function initComponentBrowser(onAdd) {
         group.cards.push(card);
         entries.push({
             card, searchText: [
-                type, definition.group, definition.kind, definition.description,
+                type, definition.group, definition.kind, definition.description, definition.aliases, name.textContent,
             ].join(" ").toLowerCase()
         });
     }

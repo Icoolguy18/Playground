@@ -1,3 +1,4 @@
+import {additionalLayers} from "../constants/AdditionalLayers.js";
 import { ROLE, TYPE, AXIS } from '../constants/LayerHelpers.js';
 export const FRAMEWORK_REGISTRY = {
     pytorch_2: {
@@ -100,7 +101,7 @@ export const LAYER_CATALOG = {
     },
 
     Linear: {
-        code: "FC",
+        code: "FC", aliases: "Dense",
         group: "Feature layers",
         kind: "layer",
         badgeClass: "badge-linear",
@@ -119,7 +120,7 @@ export const LAYER_CATALOG = {
         badgeClass: "badge-linear",
         description: "Randomly zero activations during training.",
         params: {
-            p: { type: TYPE.FLOAT, role: ROLE.REQUIRED, default: 0.2,
+            p: { type: TYPE.FLOAT, role: ROLE.REQUIRED, min: 0, max: 1, default: 0.2,
                 description: "exclusion probability (contrary to srivastava et. al., 2014 where q = inclusion probability)" },
         }
     },
@@ -145,6 +146,7 @@ export const LAYER_CATALOG = {
     },
 
     ...MERGE_LAYERS,
+    ...additionalLayers,
     Softmax: {
         code: "SM",
         group: "Activations",

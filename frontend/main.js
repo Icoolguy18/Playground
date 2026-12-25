@@ -1,4 +1,4 @@
-// main.js
+import { initGraphImport } from "./components/GraphImport.js";
 import { codeDrawer } from './components/CodeDrawer.js';
 import { initDragAndDrop } from './components/LayerDragAndDrop.js';
 import { initComponentBrowser } from "./components/ComponentBrowser.js";
@@ -52,11 +52,12 @@ if (modelNameInput) {
     modelState.setModelName(modelNameInput.value.trim());
     modelNameInput.addEventListener("change", (e) => {
         modelState.setModelName(e.target.value.trim());
-        codeDrawer.refreshCode()
+        window.dispatchEvent(new CustomEvent("modelGraphUpdated"));
     })
 }
 
 initInspector();
+initGraphImport();
 
 window.addEventListener("modelGraphUpdated", () => {
     if (!codeDrawer.drawer.hidden) {

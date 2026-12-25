@@ -1,143 +1,126 @@
 # Model Playground
 
-Model Playground is a browser-based, drag-and-drop builder for neural network models. You place layers on a canvas, wire them together into a graph, and the app generates the matching model definition in **PyTorch** or **Keras / TensorFlow**, which you can copy or download as a `.py` file.
+Design a neural network on a canvas, inspect the tensors moving between layers and generate Python for **PyTorch 2** or **Keras 3**. Model Playground runs in the browser using native JavaScript modules. The local Node.js server serves static files. Model design and code generation need no application backend.
 
-It is written in plain JavaScript using native ES modules. There is no build step, no framework and no runtime dependencies. Everything runs in the browser; a small Node server is only used to serve the files locally.
+**v1.00 release goal** — draw a model, export it, reopen it in either graph format and continue editing with a wider selection of layers. The table distinguishes the [merged v0.30 implementation](https://github.com/Icoolguy18/Playground/commit/256b3ea5a3bbea9b5bb9e4b2ca670479e3675c69) from the features implemented on the v0.40 branch for v1.00.
 
-The current integration supports single-input, single-output graphs with branches and ordered merges. See [Known limitations](#known-limitations).
+| Capability | v0.30 | v0.40 implementation |
+| --- | --- | --- |
+| Visual editor, canvas controls and component search | Available | Retained |
+| Inspect nodes, connections, tensor shapes and parameter counts | Available | Retained for every supported layer |
+| Branches, residual addition and ordered concatenation | Available | Preserved across import and export |
+| Generate, copy and download Python | PyTorch 2 and Keras 3 | Same targets with per-layer compatibility checks |
+| Export editable architecture data | JSON and XML, schema v1 | Backward-compatible graph export |
+| Open saved architectures | Export only | Import JSON or XML and restore the canvas |
+| Component catalogue | Eleven operations | 56 operations including target-specific entries |
 
-## Features
+## Run locally
 
-- **Component browser** with eleven layers in five groups, searchable by name, group or description:
-  - Input & reshaping: `Input`, `Flatten`
-  - Feature layers: `Conv2d`, `MaxPool2d`, `Linear`
-  - Regularization & normalization: `Dropout`, `BatchNorm2d`
-  - Merge layers: `Add`, `Concat`
-  - Activations: `ReLU`, `Softmax`
-- **Add layers** by clicking a card or dragging it onto the canvas. Each node starts with sensible default parameters that you can edit inline.
-- **Move nodes** by dragging them; their connections follow.
-- **Connect layers** by dragging from a node's output socket to another node's input socket. Self-connections and duplicate connections are ignored.
-- **Delete** a node with its ✕ button (its connections are removed too), or click a connection to select it and press `Delete` / `Backspace` to remove it.
-- **Clear** the whole workspace in one click.
-- **Model settings:** set the model name and pick the target framework (PyTorch 2.x or Keras 3). ONNX is shown in the list but disabled (planned).
-- **Code drawer:** generates code from the current graph, refreshes as you edit while open, and lets you copy it to the clipboard or download it as `<ModelName>.py`.
-
-## Canvas controls
-
-Drag empty space to pan in any direction. Scroll to pan vertically or hold Shift to pan horizontally. Use **+** and **−** to zoom about the view centre, or Ctrl + scroll to zoom at the pointer. The outline follows the graph and expands when layers are placed beyond it. **Centre and fit graph** brings the architecture into view without changing its saved positions. **Auto align layers** arranges layers from top to bottom in connection order, groups parallel branches side by side and updates the exported positions.
-
-## Inspecting and exporting a graph
-
-Select a layer or wire to open **Info**. **View code** opens **Code** in the same right-hand pane. Close each tab independently or press **Escape** to close the pane. Click empty canvas to clear the selection. Each card links to the selected framework and the corresponding TensorFlow documentation. Choose **JSON** or **XML** beside **Export graph** to download the current architecture, including its canvas layout. Trained weights are outside the graph.
-
-Both formats use schema version 1. The root holds `schemaVersion`, `modelName`, `framework`, `layout`, `layers` and `connections`.
-
-| Card | Fields |
-| --- | --- |
-| Layer | `id`, `name`, `type`, `x`, `y`, `params`, `inferred`, `inputShape`, `inputShapes` (merges), `outputShape`, `parameters`, `description`, `documentation`, `tensorflowDocumentation` |
-| Connection | `fromNodeId`, `toNodeId`, `inputIndex`, `from`, `to`, `shape`, `description`, `documentation`, `tensorflowDocumentation` |
-
-`inputIndex` is a zero-based position at the destination. Each layer has its own sequence. Canvas wires take their positions in connection order. Removing a wire closes the gap and reconnecting it places it last. Earlier version 1 records without this field use their order in the edge list.
-
-Endpoint IDs identify layers. The names in `from` and `to` are for display. Shapes omit the batch dimension. Unresolved shapes and counts use JSON null. XML uses a `modelGraph` root, typed scalar and array elements marked with `kind`, and repeated `layer`, `connection` or `item` elements.
-
-## Tensor shapes
-
-Enter images as `(channels, height, width)` on the canvas. The Input layer's `params.shape` keeps this order across framework switches. Inferred layer and wire shapes follow the exported `layout`. Earlier exports without that field used channel-first shapes. Vectors and matrices keep their original dimension order.
-
-Linear and Dense project the last dimension. For the same canvas input and ten output features, switching frameworks can therefore change which dimension the model projects.
-
-| Target | Input tensor | Output tensor | Trainable parameters |
-| --- | --- | --- | --- |
-| PyTorch | (3, 224, 224) | (3, 224, 10) | 2,250 |
-| Keras | (224, 224, 3) | (224, 224, 10) | 40 |
-
-The shape engine supports ordered merge inputs. Add requires equal shapes. Concat requires equal ranks and matching sizes outside the chosen axis. The feature axis means the last sample dimension. Choose channel for an image's channel axis. Connect each branch to the same merge socket. The Info tab lists the shapes in connection order, counting from one. JSON and XML store zero-based indices.
-
-For a residual connection, wire Input to ReLU, then wire both Input and ReLU to Add. The result is x + ReLU(x). To combine a feature map with a flat vector, flatten the feature map first, connect both vectors to Concat with the feature axis selected, and feed the joined vector into Linear.
-
-The `parameters.trainable` count includes biases and affine offsets. `reusedAcrossPositions` counts distinct parameters applied at multiple positions within one sample, such as a convolution kernel and its bias. This is a subset of the trainable count. `sharedAcrossLayers` is zero because each layer owns its parameters. Branching a tensor does not tie weights.
-
-## Graph representation (v0.31)
-
-Code generation and graph cards both start from `buildGraphIR` in `frontend/graph/graphIR.js`. The snapshot copies the model name, node IDs, names, operation types, parameters and ordered connections. The editor owns canvas positions and the caller selects the framework. The exported cards combine these with the snapshot.
-
-Use `inputsOf(graph, nodeId)` to read incoming connections in slot order. Explicit indices survive edge list reordering. Unindexed edges take the next available slot, skipping reserved indices.
-
-`frontend/graph/operations.js` defines input counts. Input accepts zero, the current processing layers accept one, and Add and Concat require at least two. Snapshots preserve incomplete or invalid connections for validation. A successful graph export does not establish that the generated model can run.
-
-## Graph validation (v0.32)
-
-Select **Validate graph** to open the Validation tab. It updates as you edit. Dashed outlines identify affected layers, and dashed wires mark invalid input counts, slot assignments and cycles. You can still edit the graph and export JSON or XML.
-
-The validator checks layer identity, operation types, endpoints, input counts, ordered slots, cycles, reachability and outputs. Each diagnostic includes a code, severity, message and affected node IDs. A single output may feed several branches. A Linear layer can receive only one input.
-
-Python export currently requires one Input and one output. Multiple outputs produce a warning and block Python export because the emitters would otherwise discard branches. Unsupported merges and unresolved shapes also disable copying and downloading Python. Fix the graph to restore both controls. Passing these checks does not verify numerical correctness or runtime compatibility.
-
-## Getting started
-
-Requirements: [Node.js](https://nodejs.org/) 18 or newer (the server and tests use the built-in `fetch` and `node:test`).
+Install [Node.js](https://nodejs.org/) 18 or newer. From the repository root, run the following commands.
 
 ```bash
-npm install   # installs the test-only dependency (linkedom)
-npm start     # serves the app on http://127.0.0.1:4173
+npm ci
+npm start
 ```
 
-Open http://127.0.0.1:4173 in your browser. Both `/` and the root `index.html` redirect to `frontend/playground.html`.
+Open [127.0.0.1:4173](http://127.0.0.1:4173). The root redirects to `frontend/playground.html`. Serve the app over HTTP so the browser can load its modules. To change the port in PowerShell, run `$env:PORT=8080; npm start`. There is no build step.
 
-The app has to be served over HTTP because browsers block ES module imports from `file://` URLs, so opening the HTML file directly does not work. To use another port, set `PORT` (for example `PORT=8080 npm start`, or `$env:PORT=8080; npm start` in PowerShell).
+## Build your first model
 
-## Running the tests
+1. Set the model name and choose **PyTorch** or **Keras / TensorFlow**. The Keras target generates standalone Keras 3 imports.
+2. Search the palette by name, group or description. Click or drag **Input**, **Conv2d**, **Flatten**, **Linear** and **Softmax** onto the canvas.
+3. Drag from each output socket to the next input. Set the input shape to `[3, 224, 224]` and the linear output width to `10`. Edit parameters directly on the nodes.
+4. Select a layer or wire to open **Info**. Check the incoming and outgoing shapes, inferred dimensions, parameter counts and documentation links.
+5. Open **View code**. Switch targets to compare the generated definitions. Resolve any reported issues, then copy the code or download `<ModelName>.py`.
+6. Use **Export graph** to download JSON or XML before leaving the page. Reloading clears the workspace. Use **Import graph** to reopen a saved architecture.
+
+### Original components
+
+| Group | Operations |
+| --- | --- |
+| Input and reshaping | `Input`, `Flatten` |
+| Feature extraction and prediction | `Conv2d`, `MaxPool2d`, `Linear` |
+| Regularisation and normalisation | `Dropout`, `BatchNorm2d` |
+| Activations | `ReLU`, `Softmax` |
+| Merges | `Add`, `Concat` |
+
+One output can feed several branches. Connect each branch to the same merge socket. **Add** requires equal shapes. **Concat** joins tensors along a chosen axis and requires matching dimensions elsewhere. Choose the channel axis for image channels and the feature axis for flattened vectors. Reconnecting a wire puts it last.
+
+### Components added in v0.40
+
+The browser lists 43 operations available on both targets, three PyTorch-only options and ten Keras-only options. Target-specific cards display the framework. Switching targets keeps every node and blocks Python export if the target lacks a mapping.
+
+| Availability | New operations |
+| --- | --- |
+| Both, activations | Sigmoid, Tanh, ReLU6, GELU, SELU, CELU, SiLU, Mish, Hardsigmoid, Hardswish, Hardtanh, Softsign, Softplus, LogSigmoid, Tanhshrink, Hardshrink, Softshrink, Identity, LeakyReLU, ELU, LogSoftmax |
+| Both, image operations and regularisation | AvgPool2d, GlobalAvgPool2d, GlobalMaxPool2d, ZeroPad2d, Upsample, Dropout2d, AlphaDropout |
+| Both, merges | Multiply, Maximum, Minimum, Subtract |
+| PyTorch only | RReLU, Threshold, FeatureAlphaDropout |
+| Keras only | Exponential, SparsePlus, SquarePlus, SparseSigmoid, Sparsemax, GaussianDropout, GaussianNoise, ActivityRegularization, Rescaling, Average |
+
+Subtract takes exactly two ordered inputs. Global pools retain singleton spatial dimensions. Upsampling uses nearest neighbours. LogSoftmax uses the final runtime dimension, which differs between image layouts. Some activations require a recent Keras 3 release. The catalogue covers selected parameter configurations. Recurrent state, attention with distinct input roles and arbitrary custom functions remain outside this release.
+
+### Canvas and inspection
+
+| Action | Control |
+| --- | --- |
+| Pan | Drag empty canvas, scroll vertically or hold Shift while scrolling horizontally |
+| Zoom | Use **+** or **−** around the view centre, or Ctrl + scroll around the pointer |
+| Bring the graph into view | **Centre and fit graph** preserves saved node positions |
+| Rearrange layers | **Auto align layers** groups parallel branches and updates saved positions |
+| Move or remove a layer | Drag the node or use its delete control. Removing a node removes its wires |
+| Remove a connection | Select the wire and press Delete or Backspace |
+| Inspect or dismiss | Select a component, click empty canvas to deselect, close either **Info** or **Code** independently, or press Escape to close the pane |
+| Start over | Clear the workspace after exporting any work you want to keep |
+
+Layer and connection cards include framework and TensorFlow references. Trainable counts include biases and affine offsets. Reusing a convolution at several spatial positions does not create extra weights. Sending one tensor to two branches does not tie their layers’ weights.
+
+## Save and reopen a graph
+
+Both exports use schema version 1. The file records `modelName`, `framework`, `layout`, `layers` and `connections` alongside `schemaVersion`. Layer records include IDs, names, types, coordinates and parameters. Connections identify their endpoints by ID and use a zero-based `inputIndex` at each destination. The inspector displays positions starting at one.
+
+The canvas records image inputs in channel-first order without a batch dimension. Cards report shapes in the target layout. Shape estimates, parameter counts, descriptions and documentation accompany the graph. XML uses a `modelGraph` root and typed values. JSON represents unresolved dimensions and counts with `null`.
+
+Choose **Import graph**, select an exported JSON or XML file, check the preview and confirm **Replace graph**. The editor restores positions, settings and input order, then recalculates shapes and counts. Export any unsaved work before replacing it. Limits are 5 MiB, 1,000 layers and 5,000 wires. Use schema v1 files from Model Playground. Framework checkpoints and arbitrary XML or JSON formats are unsupported. Incomplete graphs can be repaired before generating Python. A failed import leaves the open canvas intact.
+
+Graph files describe architecture. They contain no trained weights, optimiser state or dataset. Generated Python is a separate download.
+
+## How generation works
+
+The editor stores nodes and edges in `ModelState`. A graph update refreshes open views. `buildGraphIR` takes a snapshot and assigns input slots. Validation checks identities, endpoints, input counts, reachability and cycles. Shape inference follows dependencies in the selected layout. The execution plan records each operation and its ordered arguments. The framework map translates names, parameters and axes before an emitter writes Python.
+
+Python export currently requires one external input and one output. Invalid connections, unresolved shapes and unsupported operations block copying and downloading Python. Graph export remains available for drafts. The browser does not execute or train models, transfer weights or export ONNX.
+
+## Test the project
 
 ```bash
 npm test
 ```
 
-This runs every `tests/*.test.mjs` file with Node's built-in test runner. The suite covers graph planning, validation, layout, framework mappings, generated code and editor interactions. Additional checks include the following.
+The Node.js suite covers editor interactions, canvas controls, graph ordering, validation, inference, framework mappings, generated code and the static server. `linkedom` provides a DOM for editor tests.
 
-| File | What it checks |
+For numerical checks on v0.30 and later, install NumPy, PyTorch and Keras 3 in your Python environment and keep Node.js on the path.
+
+```bash
+python tests/runtime_smoke.py
+python tests/catalogue_smoke.py
+```
+
+The smoke test compares generated residual and concatenation examples with NumPy. Keras uses the PyTorch backend by default. The catalogue test runs all 77 supported new layer and target combinations. Set `$env:KERAS_BACKEND="tensorflow"` in PowerShell before starting Python to check TensorFlow. Both backend configurations passed with Keras 3.15.1 and PyTorch 2.14.1.
+
+## Development and design
+
+| Location | Responsibility |
 | --- | --- |
-| `tests/graphHelpers.test.mjs` | Topological sort: dependency order, branching graphs, isolated nodes and an empty graph. |
-| `tests/edge.test.mjs` | Connections: creating, selecting and deleting a single wire, and that `ModelState` edges stay in sync. Uses `linkedom` to fake the DOM. |
-| `tests/server.test.mjs` | The dev server: the root redirect works and the page, its CSS and every imported JS module are reachable over HTTP. |
+| `frontend/components/` | Canvas, palette, model state, nodes, wires and inspection |
+| `frontend/graph/` | Graph snapshot, operation contracts, validation, tensor layout and planning |
+| `frontend/constants/` | Parameter definitions and framework translation |
+| `frontend/util/` | Graph traversal, shapes, cards and XML serialisation |
+| `frontend/emitters/` | Target-specific Python generation |
+| `tests/` and `scripts/` | Automated checks, fixtures and development server |
 
-### Numerical smoke tests
+- [v0.30 design and worked model](https://github.com/Icoolguy18/Playground/blob/61e90db000068e95eed286ff2475794a8ba9d718/DesignDocs/dec-2026/v0.30.md)
+- [v0.40 design for graph import and catalogue expansion](DesignDocs/dec-2026/v0.40.md)
+- [v0.30 and v0.40 walkthrough with code references](DesignDocs/dec-2026/v0.30-v0.40-walkthrough.md)
 
-Run `python tests/runtime_smoke.py` with Node, NumPy, PyTorch and Keras 3 installed. The script uses the PyTorch backend for Keras by default. It generates both implementations of a three-branch residual graph and compares their outputs with NumPy for vector, channel, height and width joins. It runs only repository test fixtures.
-
-## How it works
-
-The app keeps the visual graph (DOM nodes and SVG wires) separate from the model data, and generates code only from the model data.
-
-1. **Adding a layer.** `ComponentBrowser` builds the palette from `LAYER_CATALOG`. A click or drop calls `NodeManager.spawnNode()`, which renders the node and registers `{ id, type, params, x, y }` in `ModelState`.
-2. **Connecting layers.** `ConnectionManager` draws the SVG Bézier wire and records the edge `{ fromNodeId, toNodeId }` in `ModelState`.
-3. **Change notification.** Any change to the graph dispatches a `modelGraphUpdated` window event. `main.js` listens for it and refreshes the code drawer if it is open.
-4. **Execution planning.** The validator checks the snapshot. The planner resolves tensor dimensions and visits shared nodes once in dependency order. Each step receives its arguments in input slot order.
-5. **Translation and emission.** The framework map resolves parameter names, runtime axes and call styles. Keras takes a list of inputs for both merges. PyTorch calls torch.cat or reduces the inputs with torch.add in forward.
-
-`ModelState`, `ConnectionManager` and `CodeDrawer` are single shared instances (module-level singletons), so every component works on the same graph.
-
-## Project structure
-
-- `frontend/graph/` holds the graph representation, operation contracts, validation, tensor layout and execution planner.
-- `frontend/constants/` holds framework mappings and parameter helpers.
-- `frontend/util/` handles graph traversal, shape inference and card exports.
-- `frontend/emitters/` translates plans and renders Python.
-- `frontend/components/` contains the editor, layer catalogue, state and canvas controls.
-
-## Known limitations
-
-- **Single input and output.** Multiple internal branches must converge before export.
-- **Partial shape inference.** Disconnected layers, cycles and multiple incoming connections can leave shapes unknown.
-- **Local session.** Reloading clears the graph. Download the graph or generated code before leaving.
-- **No training or execution.** The app only generates code. It checks graph structure but does not execute or train models.
-- **ONNX export** is listed but disabled.
-
-## Branch workflow
-
-Keep stable releases on `mainline`. Integrate the architecture changes on `v0.30`. Start each component on a temporary `feature/<component>` branch from the integration tip. Review its incremental commits and tests before merging. Record the reviewed milestone with an annotated version tag on the integrated commit. Retire the feature branch after the merge. Use explicit `refs/tags/...` for historical milestones that also have a branch of the same name.
-
-## Roadmap
-
-1. **TODO** Import JSON and XML graphs, validate their schema and restore layers, positions and connections.
-2. Later, a Java backend and further export targets.
+Keep stable changes on `mainline`. Integrate a feature series on its version branch, review component branches in small commits and tag verified milestones. Use explicit `refs/tags/` names where a historical branch shares the same name.

@@ -110,7 +110,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .badge-conv { background: #ddd0b8; color: #785b3e; }
 .badge-activation { background: #dec6c5; color: #814e59; }
 .badge-norm { background: #c7d0bf; color: #49645a; }
-.layer-name { font-size: 12px; }
+.layer-name { font-size: 12px; overflow-wrap: anywhere; }
+.layer-info, .node-title-group { min-width: 0; }
+.node-title { overflow-wrap: anywhere; }
 .drag-handle { color: var(--muted); font-size: 14px; }
 .browser-help { margin: 0 18px; padding: 16px 0 20px; border-top: 1px solid var(--line); font-size: 11px; line-height: 1.7; color: var(--muted); }
 .browser-help strong { display: block; font-weight: 600; color: var(--ink); margin-bottom: 5px; }
@@ -162,6 +164,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .socket-input { top: -7px; left: 50%; transform: translateX(-50%); }
 .socket-output { bottom: -7px; left: 50%; transform: translateX(-50%); background: var(--wire); }
 .socket:hover { border-color: var(--accent); background: var(--tint); }
+#btnImportGraph { padding: 7px 10px; font-size: 11px; }
+#graphPreview { max-width: min(28rem, 85vw); color: inherit; background: var(--paper); padding: 24px; border: 1px solid var(--line); border-radius: 12px; }
+#graphPreview::backdrop { background: #2225; }
+#importSummary { white-space: pre-line; overflow-wrap: anywhere; margin: 16px 0; line-height: 1.6; }
+#graphPreview form { display: flex; gap: 10px; justify-content: flex-end; }
+#confirmImport[hidden] { display: none; }
 .graph-export { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
 .graph-export button { padding: 7px 10px; font-size: 11px; }
 .node-title { padding: 0; background: transparent; border: 0; }

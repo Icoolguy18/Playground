@@ -18,14 +18,16 @@ const kerasPaths = {
 };
 
 function documentation(type, keras) {
-    if (keras) return `https://keras.io/api/layers/${kerasPaths[type]}/`;
+    if (keras) return FRAMEWORK_MAP.keras_3[type] ? `https://keras.io/api/layers/${LAYER_CATALOG[type].kerasPath ?? kerasPaths[type]}/` : null;
     const mapped = FRAMEWORK_MAP.pytorch_2[type];
+    if (!mapped && type !== "Input") return null;
     const path = !mapped ? "tensors" : "generated/" + mapped.className.replace(/^nn\./, "torch.nn.");
     return `https://docs.pytorch.org/docs/stable/${path}.html`;
 }
 
 function tensorflowDocumentation(type) {
-    const name = FRAMEWORK_MAP.keras_3[type].className;
+    const name = FRAMEWORK_MAP.keras_3[type]?.className;
+    if (!name) return null;
     const path = name.replace(/^keras\./, "").replaceAll(".", "/");
     return `https://www.tensorflow.org/api_docs/python/tf/keras/${path}`;
 }

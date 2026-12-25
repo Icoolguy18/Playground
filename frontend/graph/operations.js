@@ -1,17 +1,11 @@
-// Input counts describe the operation, independent of how a backend calls it.
-const unary = Object.freeze({min: 1, max: 1});
-const merge = Object.freeze({min: 2, max: null});
+import {LAYER_CATALOG} from "../components/Constants.js";
 
-export const INPUT_COUNTS = Object.freeze({
-    Input: Object.freeze({min: 0, max: 0}),
-    Flatten: unary,
-    Conv2d: unary,
-    MaxPool2d: unary,
-    Linear: unary,
-    Dropout: unary,
-    BatchNorm2d: unary,
-    ReLU: unary,
-    Softmax: unary,
-    Concat: merge,
-    Add: merge
-});
+// Existing layers consume one input unless the catalogue states otherwise.
+export const INPUT_COUNTS = Object.freeze(Object.fromEntries(
+    Object.entries(LAYER_CATALOG).map(([type, layer]) => {
+        const count = type === "Input" ? 0 : 1;
+        const contract = layer.kind === "merge" ? {min: 2, max: layer.maxInputs ?? null} :
+            {min: count, max: count};
+        return [type, Object.freeze(contract)];
+    })
+));

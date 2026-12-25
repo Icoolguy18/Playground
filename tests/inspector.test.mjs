@@ -15,6 +15,7 @@ const { spawnNode, clearWorkspace } = await import("../frontend/components/nodes
 const { connectionManager } = await import("../frontend/components/nodes/ConnectionManager.js");
 const { initInspector } = await import("../frontend/components/Inspector.js");
 initInspector();
+test.beforeEach(() => modelState.setModelName("CustomModel"));
 
 function connect(from, to) {
     connectionManager.startConnection(from.querySelector(".socket-output"));
