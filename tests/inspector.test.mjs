@@ -35,6 +35,9 @@ test("inspector updates when wired, selects an edge and closes on removal", () =
     const code = document.getElementById("codeDrawer");
     document.getElementById("btnToggleCode").click();
     assert.equal(code.hidden, false);
+    assert.equal(document.getElementById("copyBtn").disabled, true);
+    assert.equal(document.getElementById("exportBtn").disabled, true);
+    assert.doesNotMatch(code.textContent, /import torch/);
     assert.equal(panel.hidden, true);
     document.querySelector('[aria-controls="inspector"]').click();
     assert.equal(panel.hidden, false);
@@ -58,6 +61,8 @@ test("inspector updates when wired, selects an edge and closes on removal", () =
     assert.equal(conv.classList.contains("active"), false);
     document.getElementById("btnToggleCode").click();
     assert.equal(document.getElementById("codeFormatBadge").textContent, "PyTorch 2.x");
+    assert.equal(document.getElementById("exportBtn").disabled, false);
+    assert.match(code.textContent, /import torch/);
     document.dispatchEvent(Object.assign(new window.Event("keydown"), {key:"Escape"}));
     assert.equal(pane.hidden, true);
     assert.ok(wire.groupEl.classList.contains("selected"));

@@ -49,22 +49,17 @@ export const codeDrawer = new class CodeDrawer {
     }
 
     refreshCode(){
-        // TODO: Add refresh replication tests to make sure refresh logic and similar code are replicated correctly.
-        const graph = modelState.getGraph()
+        const graph = modelState.getGraph();
         const { framework } = graph;
         document.getElementById("codeFormatBadge").textContent = framework.name + " " + framework.version;
         const emitter = EMITTERS[framework.id];
-        let generatedCode;
-        if (emitter) {
-            generatedCode = emitter.generate(graph);
-        } else {
-            generatedCode = `Emitter not implemented for framework ${framework.id}`;
-            console.warn(generatedCode);
-        }
-        this.codeOutput.textContent = generatedCode;
+        const {code, issues} = emitter ? emitter.preview(graph) : {
+            code: null, issues: [{message: `No emitter for ${framework.name}.`}]
+        };
+        this.copyBtn.disabled = this.exportBtn.disabled = code === null;
+        this.codeOutput.classList.toggle("blocked", code === null);
+        this.codeOutput.textContent = code ?? [
+            "Python export unavailable", "", ...issues.map(issue => issue.message)
+        ].join("\n");
     }
-    /*updateCode(codeString) {
-        document.getElementById("codeOutput").querySelector("code").textContent = codeString;
-    }
-     */
 }

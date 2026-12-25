@@ -175,6 +175,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .pane-tabs div .tool-btn { width: 26px; height: 26px; font-size: 14px; }
 #closePane { margin: 0 0 6px auto; }
 #inspector { overflow: auto; padding: 18px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.code-editor-area .blocked { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--accent); }
 #inspector small, #inspector a { color: var(--accent); font-weight: 600; }
 #inspector h2 { font-size: 16px; margin: 3px 0; }
 #inspector p { margin: 8px 0; color: var(--muted); }

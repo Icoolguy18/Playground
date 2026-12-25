@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildGraphIR } from "../frontend/graph/graphIR.js";
 import { validateGraph } from "../frontend/graph/validateGraph.js";
+import { EMITTERS } from "../frontend/emitters/registry.js";
 
 function graph(types, links) {
     const nodes = Object.entries(types).map(([id, type]) => ({id, name: id, type}));
@@ -12,6 +13,22 @@ function graph(types, links) {
 const residual = {x: "Input", f: "Linear", y: "Add"};
 const links = [["x","f"], ["x","y"], ["f","y"]];
 const codes = ir => validateGraph(ir).map(issue => issue.code);
+
+test("both emitters stop before rendering an invalid join or dropping an output", () => {
+    const broken = graph({input_1: "Input", flatten_6: "Flatten", linear_8: "Linear",
+        linear_7: "Linear", softmax_9: "Softmax"}, [
+        ["input_1","flatten_6"], ["input_1","linear_8"], ["flatten_6","linear_7"],
+        ["linear_8","linear_7"], ["linear_7","softmax_9"]
+    ]);
+    const split = graph({x: "Input", a: "Flatten", b: "ReLU"}, [["x","a"], ["x","b"]]);
+    for (const emitter of Object.values(EMITTERS)) {
+        assert.throws(() => emitter.generate(broken), /linear_7 expects 1 input but receives 2/);
+        assert.equal(emitter.preview(split).code, null);
+        const merge = emitter.preview(graph(residual, links));
+        assert.equal(merge.code, null);
+        assert.equal(merge.issues[0].code, "unsupported");
+    }
+});
 
 test("empty and input-only graphs explain the next required connection", () => {
     assert.deepEqual(codes(graph({}, [])), ["missing-input"]);
