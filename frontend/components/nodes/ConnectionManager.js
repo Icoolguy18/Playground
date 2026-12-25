@@ -83,50 +83,54 @@ export const connectionManager = new class ConnectionManager {
         );
 
         if (!exists) {
-            const SVG_NS = "http://www.w3.org/2000/svg";
-
-            const groupEl = document.createElementNS(SVG_NS, "g");
-            groupEl.setAttribute("class", "connection");
-
-            const pathEl = document.createElementNS(SVG_NS, "path");
-            pathEl.setAttribute("class", "connection-path");
-
-            const hitEl = document.createElementNS(SVG_NS, "path");
-            hitEl.setAttribute("class", "connection-hit");
-            hitEl.setAttribute("tabindex", "0");
-            hitEl.setAttribute("role", "button");
-            hitEl.setAttribute("aria-label", `Inspect connection from ${sourceNode.id} to ${targetNode.id}`);
-            hitEl.addEventListener("keydown", e => {
-                if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    this.selectConnection(connection);
-                }
-            });
-            hitEl.addEventListener("click", (e) => {e.stopPropagation();
-                this.selectConnection(connection)
-            });
-
-            groupEl.appendChild(pathEl);
-            groupEl.appendChild(hitEl);
-
-            const connection = {
-                fromNode: sourceNode,
-                toNode: targetNode,
-                fromSocket: this.activeSourceSocket,
-                toSocket: targetSocket,
-                groupEl: groupEl,
-                pathEl: pathEl,
-                hitEl: hitEl,
-            };
-
-            this.svgLayer.appendChild(groupEl);
-
+            const connection = this.createWire(sourceNode, targetNode);
+            this.svgLayer.appendChild(connection.groupEl);
             this.connections.push(connection);
             this.updateConnectionPath(connection);
         }
         modelState.addEdge(sourceNode.id, targetNode.id);
         this.cancelConnection();
         if (!exists) window.dispatchEvent(new CustomEvent("modelGraphUpdated"));
+    }
+
+    createWire(sourceNode, targetNode) {
+        const SVG_NS = "http://www.w3.org/2000/svg";
+
+        const groupEl = document.createElementNS(SVG_NS, "g");
+        groupEl.setAttribute("class", "connection");
+
+        const pathEl = document.createElementNS(SVG_NS, "path");
+        pathEl.setAttribute("class", "connection-path");
+
+        const hitEl = document.createElementNS(SVG_NS, "path");
+        hitEl.setAttribute("class", "connection-hit");
+        hitEl.setAttribute("tabindex", "0");
+        hitEl.setAttribute("role", "button");
+        hitEl.setAttribute("aria-label", `Inspect connection from ${sourceNode.id} to ${targetNode.id}`);
+        hitEl.addEventListener("keydown", e => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                this.selectConnection(connection);
+            }
+        });
+        hitEl.addEventListener("click", (e) => {e.stopPropagation();
+            this.selectConnection(connection)
+        });
+
+        groupEl.appendChild(pathEl);
+        groupEl.appendChild(hitEl);
+
+        const connection = {
+            fromNode: sourceNode,
+            toNode: targetNode,
+            fromSocket: sourceNode.querySelector(".socket-output"),
+            toSocket: targetNode.querySelector(".socket-input"),
+            groupEl: groupEl,
+            pathEl: pathEl,
+            hitEl: hitEl,
+        };
+
+        return connection;
     }
 
     cancelConnection() {

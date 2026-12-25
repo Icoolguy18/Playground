@@ -12,13 +12,23 @@ export function spawnNode(type, x, y) {
     const viewport = document.getElementById("graphViewport");
     if (!viewport) return;
 
-    const id = `node_${nodeIdCounter}`;
-    const name = `${type.toLowerCase()}_${nodeIdCounter}`;
-    nodeIdCounter++;
+    let id, name;
+    do {
+        id = `node_${nodeIdCounter}`;
+        name = `${type.toLowerCase()}_${nodeIdCounter++}`;
+    } while (modelState.nodes.has(id) || Array.from(modelState.nodes.values()).some(node => node.name === name));
+    const data = {id, name, type, x, y, params: structuredClone(DEFAULT_PARAMS[type])};
+    viewport.appendChild(renderNode(data));
+    modelState.addNode(data);
+    updateLayerCount();
+    window.dispatchEvent(new CustomEvent("modelGraphUpdated"));
+}
+
+function renderNode({id, name, type, x, y, params}) {
 
     const badgeClass = BADGE_MAP[type] || "badge-linear";
     const shortCode = LAYER_CATALOG[type]?.code || type.substring(0, 2).toUpperCase();
-    const params = {...(DEFAULT_PARAMS[type] || {})};
+
 
     const node = document.createElement("div");
     node.className = "graph-node";
@@ -30,7 +40,7 @@ export function spawnNode(type, x, y) {
         <div class="node-header">
             <div class="node-title-group">
                 <span class="layer-icon-badge ${badgeClass}">${shortCode}</span>
-                <button class="node-title" aria-label="Inspect ${name}">${name}</button>
+                <button class="node-title"></button>
             </div>
             <button class="node-delete-btn" title="Remove layer">✕</button>
         </div>
@@ -38,6 +48,9 @@ export function spawnNode(type, x, y) {
         <div class="socket socket-output"></div>
     `;
 
+    const title = node.querySelector(".node-title");
+    title.textContent = name;
+    title.setAttribute("aria-label", "Inspect " + name);
     const body = node.querySelector(".node-body");
     for (const [paramName, spec] of Object.entries(LAYER_CATALOG[type].params)) {
         const control = createParamControl(paramName, spec, params[paramName]);
@@ -118,21 +131,44 @@ export function spawnNode(type, x, y) {
     });
 
     enableNodeDrag(node);
-    modelState.addNode({id, type, name, params, x, y});
-    viewport.appendChild(node);
     connectionManager.attachSocketListeners(node);
+    return node;
+}
+
+export function restoreGraph(source) {
+    // Build all controls and wire endpoints before replacing any live editor state.
+    const elements = new Map(source.nodes.map(data => [data.id, renderNode(data)]));
+    const wires = source.edges.map(edge =>
+        connectionManager.createWire(elements.get(edge.fromNodeId), elements.get(edge.toNodeId)));
+    const viewport = document.getElementById("graphViewport");
+    const selector = document.getElementById("frameworkSelector");
+    const nameInput = document.getElementById("modelNameInput");
+    window.dispatchEvent(new CustomEvent("canvasDeselect"));
+    connectionManager.clearAll();
+    viewport.replaceChildren(...elements.values());
+    connectionManager.svgLayer.append(...wires.map(wire => wire.groupEl));
+    connectionManager.connections = wires;
+    modelState.nodes = new Map(source.nodes.map(node => [node.id, node]));
+    modelState.edges = source.edges.map(({fromNodeId, toNodeId}) => ({fromNodeId, toNodeId}));
+    modelState.setModelName(source.modelName);
+    modelState.setFramework(source.framework.id);
+    nameInput.value = source.modelName;
+    for (const option of selector.querySelectorAll("option")) option.selected = option.value === source.framework.id;
+    nodeIdCounter = 1;
     updateLayerCount();
+    for (const wire of wires) connectionManager.updateConnectionPath(wire);
     window.dispatchEvent(new CustomEvent("modelGraphUpdated"));
+    document.getElementById("btnResetView").click();
 }
 
 function enableNodeDrag(node) {
-    let isDragging = false;
     let start, startNodeX, startNodeY;
 
     node.addEventListener("mousedown", (e) => {
         if (e.button !== 0 || e.target.closest(".socket, .node-delete-btn")) return;
 
-        isDragging = true;
+        window.addEventListener("mousemove", move);
+        window.addEventListener("mouseup", finish, {once: true});
         start = graphPoint(e.clientX, e.clientY);
         node.classList.remove("dragged");
         startNodeX = parseFloat(node.style.left) || 0;
@@ -143,8 +179,7 @@ function enableNodeDrag(node) {
     });
 
     // Single unified mousemove handler (Fixed: combined movement & wire updating)
-    window.addEventListener("mousemove", (e) => {
-        if (!isDragging) return;
+    function move(e) {
         const point = graphPoint(e.clientX, e.clientY);
         const dx = point.x - start.x;
         const dy = point.y - start.y;
@@ -156,11 +191,10 @@ function enableNodeDrag(node) {
 
         // Live update wires connected to this node using lowercase instance
         connectionManager.updateNodeConnections(node);
-    });
+    }
 
-    window.addEventListener("mouseup", () => {
-        if (!isDragging) return;
-        isDragging = false;
+    function finish() {
+        window.removeEventListener("mousemove", move);
         node.style.zIndex = "";
         setTimeout(() => node.classList.remove("dragged"), 0);
         const data = modelState.nodes.get(node.id);
@@ -169,7 +203,7 @@ function enableNodeDrag(node) {
             data.y = parseFloat(node.style.top);
             window.dispatchEvent(new CustomEvent("layerMoved"));
         }
-    });
+    }
 }
 
 export function clearWorkspace() {

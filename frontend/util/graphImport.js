@@ -91,7 +91,7 @@ export function readGraph(text) {
         check(typeof id === "string" && /^node_[0-9]{1,20}$/.test(id) && !ids.has(id), `${path} has an invalid or duplicate ID.`);
         check(identifier(name) && !names.has(name), `${path} has an invalid or duplicate name.`);
         check(typeof type === "string" && Object.hasOwn(LAYER_CATALOG, type), `${path} has an unsupported layer type.`);
-        check(Number.isFinite(x) && Number.isFinite(y), `${path} needs finite coordinates.`);
+        check([x, y].every(n => Number.isFinite(n) && Math.abs(n) <= 1e9), `${path} needs finite coordinates.`);
         ids.add(id);
         names.add(name);
         return {id, name, type, x, y, params: readParams(type, layer.params, path)};
