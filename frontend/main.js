@@ -14,7 +14,8 @@ initCanvasView(modelState, connectionManager);
 const togglePaletteBtn = document.getElementById("btnTogglePalette");
 if (togglePaletteBtn) {
     togglePaletteBtn.addEventListener("click", () => {
-        document.getElementById("layerPalette").classList.toggle("collapsed");
+        const collapsed = document.getElementById("layerPalette").classList.toggle("collapsed");
+        togglePaletteBtn.setAttribute("aria-expanded", String(!collapsed));
     });
 }
 

@@ -62,8 +62,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     display: none !important;
 }
 
-/* Palette cards are now native buttons. */
 .layer-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin: 5px 0; padding: 8px; cursor: grab; user-select: none; border-radius: 3px;
     width: 100%;
     background: transparent;
     border: 0;
@@ -100,10 +101,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     color: var(--muted);
 }
 .category-title { margin: 0 0 10px; font-size: 9px; letter-spacing: .7px; font-weight: 600; text-transform: uppercase; color: var(--muted); }
-.layer-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-left: 3px solid var(--group-ink); margin: 5px 0; padding: 8px; cursor: grab; user-select: none; border-radius: 3px; }
 .layer-card:hover { background: var(--group-tint); }
 .layer-card:active { cursor: grabbing; }
-.layer-info, .node-title-group { display: flex; align-items: center; gap: 9px; }
+.layer-info, .node-title-group { min-width: 0; display: flex; align-items: center; gap: 9px; }
 .layer-icon-badge { width: 27px; height: 27px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid; border-radius: 3px; font: 10px var(--font-mono); }
 .badge-input { background: #c7d0bf; color: #49645a; }
 .badge-linear { background: #d0cdd8; color: #5d6074; }
@@ -111,7 +111,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .badge-activation { background: #dec6c5; color: #814e59; }
 .badge-norm { background: #c7d0bf; color: #49645a; }
 .layer-name { font-size: 12px; overflow-wrap: anywhere; }
-.layer-info, .node-title-group { min-width: 0; }
 .node-title { overflow-wrap: anywhere; }
 .drag-handle { color: var(--muted); font-size: 14px; }
 .browser-help { margin: 0 18px; padding: 16px 0 20px; border-top: 1px solid var(--line); font-size: 11px; line-height: 1.7; color: var(--muted); }
