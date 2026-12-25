@@ -81,7 +81,7 @@ test('nodes not connected to an Input stay unknown, and so does everything after
     assert.deepEqual(shapes.get('fc'), { inShape: null, outShape: null, inferred: {} });
 });
 
-test('a node with two inputs is unknown in v0.10', () => {
+test('a unary node with two inputs remains unresolved', () => {
     const nodes = [
         node('a', 'Input', { shape: [8] }),
         node('b', 'Input', { shape: [8] }),
@@ -89,6 +89,34 @@ test('a node with two inputs is unknown in v0.10', () => {
     ];
     const edges = [{ fromNodeId: 'a', toNodeId: 'relu' }, { fromNodeId: 'b', toNodeId: 'relu' }];
     assert.equal(inferShapes(nodes, edges).get('relu').outShape, null);
+});
+
+function merge(type, shapes, dim, layout = 'channels_first') {
+    const sources = shapes.map((shape, i) => node(String(i), 'Input', {shape}));
+    const edges = sources.map(({id}, inputIndex) => ({fromNodeId: id, toNodeId: 'm', inputIndex}));
+    return inferShapes([...sources, node('m', type, {dim})], edges.reverse(), layout).get('m');
+}
+
+test('Concat preserves slot order and resolves named axes in both layouts', () => {
+    const images = [[2,8,6], [5,8,6], [3,8,6]];
+    const chw = merge('Concat', images, 'channel');
+    assert.deepEqual(chw.inShapes, images);
+    assert.deepEqual(chw.outShape, [10,8,6]);
+    assert.deepEqual(merge('Concat', images, 'channel', 'channels_last').outShape, [8,6,10]);
+    assert.deepEqual(merge('Concat', [[4], [7]], 'feature').outShape, [11]);
+    assert.equal(merge('Concat', images, 'width').outShape, null);
+    assert.equal(merge('Concat', [[3,8,6], [4]], 'feature').outShape, null);
+    assert.equal(merge('Concat', [[3], [4]], 'batch').outShape, null);
+});
+
+test('residual Add requires matching shapes and propagates to the next operation', () => {
+    const nodes = [node('x','Input',{shape:[8]}), node('y','Linear',{out_features:8}),
+        node('sum','Add'), node('out','Linear',{out_features:2})];
+    const edges = [...chain('x','y','sum','out'), ...chain('x','sum')];
+    assert.equal(inferShapes(nodes, edges).get('out').inferred.in_features, 8);
+    assert.equal(merge('Add', [[8], [1]]).outShape, null);
+    assert.equal(merge('Add', [[8]]).outShape, null);
+    assert.equal(merge('Add', [[8], null]).outShape, null);
 });
 
 test('impossible shapes become unknown instead of 0 or NaN', () => {
